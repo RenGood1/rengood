@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>RatDraws 📞🐀</title>
   <style>
     :root {
@@ -13,58 +13,71 @@
       --accent-hover: #4752c4;
       --green: #23a559;
       --red: #da373c;
+      --amber: #f0b232;
       --text: #f2f3f5;
       --muted: #949ba4;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
-    body {
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    html, body {
       background: var(--bg);
       color: var(--text);
-      height: 100vh;
+      height: 100dvh;
+      width: 100%;
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      overscroll-behavior: none;
     }
 
     /* Top Bar */
     header {
       background: var(--panel-dark);
-      padding: 10px 16px;
+      padding: 8px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid #3f4147;
-      gap: 12px;
+      gap: 8px;
+      flex-shrink: 0;
     }
-    .brand { font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .brand { font-weight: 800; font-size: 1rem; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
     .round-badge {
       background: var(--panel);
-      padding: 6px 16px;
+      padding: 5px 10px;
       border-radius: 8px;
-      font-size: 0.95rem;
+      font-size: 0.85rem;
       font-weight: 700;
       border: 1px solid #4e5058;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-shrink: 0;
     }
     .timer {
       background: var(--accent);
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 8px;
       font-weight: 700;
-      min-width: 60px;
+      min-width: 48px;
       text-align: center;
+      font-size: 0.9rem;
     }
 
     /* Main Layout */
     main {
       flex: 1;
       display: grid;
-      grid-template-columns: 230px 1fr;
-      gap: 10px;
-      padding: 10px;
+      grid-template-columns: 220px 1fr;
+      gap: 8px;
+      padding: 8px;
+      padding-bottom: calc(8px + env(safe-area-inset-bottom));
       min-height: 0;
-    }
-    @media (max-width: 760px) {
-      main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
     }
 
     .card {
@@ -75,15 +88,17 @@
       overflow: hidden;
       border: 1px solid #3f4147;
       position: relative;
+      min-height: 0;
     }
     .card-header {
-      padding: 8px 12px;
-      font-size: 0.8rem;
+      padding: 6px 10px;
+      font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 1px;
       color: var(--muted);
       background: rgba(0,0,0,0.2);
       font-weight: 700;
+      flex-shrink: 0;
     }
 
     /* Players Sidebar */
@@ -95,17 +110,48 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       gap: 8px;
       border-left: 3px solid transparent;
+      flex-shrink: 0;
     }
     .player-item.done { border-left-color: var(--green); background: #1e2e24; }
     .player-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .player-avatar {
-      width: 34px; height: 34px; border-radius: 50%;
+      width: 32px; height: 32px; border-radius: 50%;
       background: #ffffff; border: 2px solid #4e5058; object-fit: cover; flex-shrink: 0;
     }
     .player-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+
+    /* Mobile Responsive Layout (< 760px) */
+    @media (max-width: 760px) {
+      header { padding: 6px 8px; gap: 6px; }
+      .brand-text { display: none; }
+      .round-badge { font-size: 0.78rem; padding: 4px 8px; }
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        gap: 6px;
+        padding: 6px;
+        padding-bottom: calc(6px + env(safe-area-inset-bottom));
+      }
+      .players-card .card-header { display: none; }
+      #player-list {
+        flex-direction: row;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 6px;
+        gap: 6px;
+      }
+      .player-item {
+        padding: 4px 8px;
+        border-left: none;
+        border-bottom: 3px solid transparent;
+      }
+      .player-item.done { border-bottom-color: var(--green); }
+      .player-avatar { width: 26px; height: 26px; }
+      .player-name { max-width: 85px; font-size: 0.8rem; }
+    }
 
     /* Center Stage */
     .stage {
@@ -114,8 +160,8 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 16px;
-      gap: 14px;
+      padding: 10px;
+      gap: 10px;
       overflow-y: auto;
       min-height: 0;
     }
@@ -123,23 +169,24 @@
     /* Prompt Writing Box */
     .prompt-card {
       background: var(--bg);
-      padding: 24px;
+      padding: 18px;
       border-radius: 12px;
       width: 100%;
       max-width: 560px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       border: 1px solid #4e5058;
       text-align: center;
     }
     .prompt-card img.prev-drawing {
       max-width: 100%;
-      max-height: 300px;
+      max-height: 36dvh;
       background: #fff;
       border-radius: 10px;
       border: 2px solid #4e5058;
+      object-fit: contain;
     }
     .prompt-input {
       width: 100%;
@@ -148,7 +195,7 @@
       border: 1px solid #4e5058;
       background: var(--panel);
       color: #fff;
-      font-size: 1.05rem;
+      font-size: 16px; /* Prevents iOS/Android auto-zoom on focus */
       outline: none;
       user-select: text;
       -webkit-user-select: text;
@@ -160,17 +207,18 @@
       height: 100%;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       min-height: 0;
     }
     .target-prompt-banner {
       background: var(--panel-dark);
-      padding: 10px 16px;
+      padding: 7px 12px;
       border-radius: 8px;
       text-align: center;
-      font-size: 1.15rem;
+      font-size: 1rem;
       font-weight: 700;
       border: 1px solid var(--accent);
+      flex-shrink: 0;
     }
     .canvas-wrap {
       flex: 1;
@@ -178,7 +226,7 @@
       border-radius: 8px;
       overflow: hidden;
       position: relative;
-      min-height: 0;
+      min-height: 140px;
     }
     canvas#board {
       width: 100%;
@@ -187,21 +235,91 @@
       cursor: crosshair;
       touch-action: none;
     }
+
+    /* Floating Quick-Tap Undo Arrow inside Canvas (Mobile & Desktop) */
+    .floating-undo-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 15;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(17, 18, 20, 0.85);
+      color: #ffffff;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      font-size: 1.3rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(4px);
+    }
+    .floating-undo-btn:active {
+      transform: scale(0.92);
+      background: var(--accent);
+    }
+
+    /* Expanded Pro Toolbar */
     .toolbar {
       background: var(--panel-dark);
-      padding: 8px 12px;
+      padding: 6px 8px;
       border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .toolbar-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
     }
-    .colors, .sizes { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .colors {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
     .swatch {
-      width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; cursor: pointer;
+      width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; flex-shrink: 0;
     }
-    .swatch.active { transform: scale(1.2); box-shadow: 0 0 0 2px var(--accent); }
+    .swatch.active { transform: scale(1.18); box-shadow: 0 0 0 2px var(--accent); }
+    .custom-color-wrap {
+      display: flex; align-items: center; gap: 4px; background: var(--panel);
+      padding: 2px 6px; border-radius: 6px; border: 1px solid #4e5058; font-size: 0.75rem;
+    }
+    input[type="color"] {
+      width: 22px; height: 22px; border: none; background: none; cursor: pointer; padding: 0;
+    }
+    .tools-group, .sizes-group { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .tool-btn.active, .size-btn.active {
+      background: var(--accent);
+      box-shadow: 0 0 0 2px #fff;
+    }
+    .size-btn {
+      width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .size-dot {
+      background: #ffffff; border-radius: 50%; display: block;
+    }
+
+    @media (max-width: 760px) {
+      .target-prompt-banner { font-size: 0.9rem; padding: 6px 8px; }
+      .colors {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        max-width: calc(100vw - 75px);
+        padding: 2px 0;
+      }
+      .swatch { width: 26px; height: 26px; }
+      .size-btn { width: 28px; height: 28px; }
+      .tool-btn { padding: 6px 8px; font-size: 0.8rem; }
+    }
 
     /* Album Reveal Stage */
     .album-wrap {
@@ -210,33 +328,36 @@
       height: 100%;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+      min-height: 0;
     }
     .album-header-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
+      flex-shrink: 0;
     }
     .album-feed {
       flex: 1;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      padding: 10px;
+      gap: 10px;
+      padding: 8px;
       background: var(--bg);
       border-radius: 10px;
       border: 1px solid #3f4147;
+      min-height: 0;
     }
     .album-step {
       background: var(--panel);
-      padding: 12px;
+      padding: 10px;
       border-radius: 10px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
     .album-step-top {
       display: flex;
@@ -252,13 +373,13 @@
       color: var(--muted);
       font-weight: 700;
     }
-    .album-author img { width: 24px; height: 24px; border-radius: 50%; background: #fff; }
-    .album-text { font-size: 1.15rem; font-weight: 700; color: #fff; }
-    .album-img { max-width: 100%; max-height: 280px; object-fit: contain; background: #fff; border-radius: 8px; }
+    .album-author img { width: 26px; height: 26px; border-radius: 50%; background: #fff; object-fit: cover; }
+    .album-text { font-size: 1.05rem; font-weight: 700; color: #fff; }
+    .album-img { max-width: 100%; max-height: 260px; object-fit: contain; background: #fff; border-radius: 8px; }
     .dl-mini-btn {
       background: #3f4147;
       font-size: 0.78rem;
-      padding: 4px 10px;
+      padding: 5px 10px;
     }
     .dl-mini-btn:hover { background: var(--accent); }
 
@@ -266,7 +387,7 @@
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 8px 14px;
+      padding: 7px 12px;
       border-radius: 6px;
       font-weight: 600;
       cursor: pointer;
@@ -277,41 +398,107 @@
     button.secondary:hover { background: #5c5f68; }
     button.green { background: var(--green); }
     button.red { background: var(--red); }
+    button.amber { background: #b88214; }
+    button.amber:hover { background: #9c6d0e; }
 
-    /* Join Overlay */
+    /* Join Overlay with High-Detail Avatar Canvas */
     #join-overlay {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.88);
-      display: flex; align-items: center; justify-content: center; z-index: 50;
-      padding: 12px;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.92);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 10px;
+      overflow-y: auto;
     }
     .modal {
       background: var(--panel);
-      padding: 22px;
+      padding: 16px;
       border-radius: 14px;
       width: 100%;
-      max-width: 380px;
+      max-width: 460px;
+      max-height: 96dvh;
+      overflow-y: auto;
       text-align: center;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       border: 1px solid #4e5058;
     }
     .avatar-editor {
-      display: flex; flex-direction: column; align-items: center; gap: 8px;
-      background: var(--bg); padding: 12px; border-radius: 10px; width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      padding: 10px;
+      border-radius: 12px;
+      width: 100%;
+      position: relative;
+    }
+    .avatar-stage-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .avatar-circle-frame {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 4px solid var(--accent);
+      background: #ffffff;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
     }
     canvas#avatar-canvas {
-      background: #ffffff; border-radius: 50%; border: 3px solid var(--accent);
-      cursor: crosshair; touch-action: none;
+      width: 240px;
+      height: 240px;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
     }
-    .avatar-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
-    .mini-swatch { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+    .avatar-floating-undo {
+      position: absolute;
+      top: 4px;
+      right: -6px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--panel-dark);
+      color: #fff;
+      border: 2px solid #fff;
+      font-size: 1.1rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      z-index: 5;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+    }
+    .avatar-tools { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    .mini-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
     .mini-swatch.active { transform: scale(1.2); box-shadow: 0 0 0 2px var(--accent); }
-    .modal input {
+    .avatar-btn-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    .modal input[type="text"] {
       width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #4e5058;
-      background: var(--bg); color: #fff; font-size: 1rem; text-align: center;
+      background: var(--bg); color: #fff; font-size: 16px; text-align: center;
       outline: none; user-select: text; -webkit-user-select: text;
+    }
+    .join-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+    @media (max-width: 400px) {
+      .avatar-circle-frame, canvas#avatar-canvas { width: 200px; height: 200px; }
+      .join-actions { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -321,34 +508,51 @@
   <div id="join-overlay">
     <div class="modal">
       <h2>🐀 RatDraws</h2>
-      <p style="color: var(--muted); font-size: 0.88rem;">Draw your rat avatar & pick a name</p>
+      <p style="color: var(--muted); font-size: 0.82rem;">Draw your profile picture (scales down cleanly to your PFP!)</p>
 
       <div class="avatar-editor">
-        <canvas id="avatar-canvas" width="120" height="120"></canvas>
+        <div class="avatar-stage-wrap">
+          <div class="avatar-circle-frame">
+            <canvas id="avatar-canvas" width="260" height="260"></canvas>
+          </div>
+          <button type="button" id="avatar-floating-undo" class="avatar-floating-undo" title="Undo">↩</button>
+        </div>
         <div class="avatar-tools" id="avatar-swatches"></div>
-        <button type="button" id="avatar-clear-btn" class="secondary" style="font-size: 0.78rem; padding: 4px 10px;">Clear Avatar</button>
+        <div class="avatar-btn-row">
+          <button type="button" class="secondary av-tool-btn active" data-tool="brush" style="font-size: 0.75rem; padding: 5px 8px;">🖌️ Brush</button>
+          <button type="button" class="secondary av-tool-btn" data-tool="bucket" style="font-size: 0.75rem; padding: 5px 8px;">🪣 Fill</button>
+          <button type="button" class="secondary av-size-btn" data-size="2" style="font-size: 0.75rem; padding: 5px 8px;">2px</button>
+          <button type="button" class="secondary av-size-btn active" data-size="6" style="font-size: 0.75rem; padding: 5px 8px;">6px</button>
+          <button type="button" class="secondary av-size-btn" data-size="14" style="font-size: 0.75rem; padding: 5px 8px;">14px</button>
+          <button type="button" class="secondary av-size-btn" data-size="26" style="font-size: 0.75rem; padding: 5px 8px;">26px</button>
+          <button type="button" id="avatar-clear-btn" class="red" style="font-size: 0.75rem; padding: 5px 8px;">Clear</button>
+        </div>
       </div>
 
       <input id="name-input" type="text" maxlength="18" placeholder="Your name (e.g. CheeseWizard)" />
-      <button id="join-btn" class="green" style="width: 100%; padding: 10px;">Join Lobby</button>
+      <div class="join-actions">
+        <button id="join-btn" class="green" style="padding: 10px;">👥 Join Multiplayer</button>
+        <button id="solo-test-btn" class="amber" style="padding: 10px;">🧪 Solo Test Mode</button>
+      </div>
       <small id="sdk-status" style="color: var(--muted); font-size: 0.75rem;">Connecting to room...</small>
     </div>
   </div>
 
   <!-- Top HUD -->
   <header>
-    <div class="brand">🐀 RatDraws</div>
+    <div class="brand">🐀 <span class="brand-text">RatDraws</span> <span id="mode-pill" style="display:none; font-size:0.7rem; background:#b88214; padding:2px 6px; border-radius:4px;">SOLO</span></div>
     <div id="round-badge" class="round-badge">LOBBY</div>
-    <div style="display:flex; gap:8px; align-items:center;">
-      <button id="start-game-btn" class="green">Start Game</button>
+    <div class="header-actions">
+      <button id="lobby-solo-btn" class="amber" style="display:none; padding: 6px 9px; font-size: 0.82rem;">🧪 Solo</button>
+      <button id="start-game-btn" class="green" style="padding: 6px 10px; font-size: 0.85rem;">Start</button>
       <div id="timer-display" class="timer">--</div>
     </div>
   </header>
 
   <!-- Main Game -->
   <main>
-    <!-- Left: Players -->
-    <section class="card">
+    <!-- Left / Top Mobile Strip: Players -->
+    <section class="card players-card">
       <div class="card-header">Players (<span id="player-count">0</span>)</div>
       <div id="player-list"></div>
     </section>
@@ -358,8 +562,8 @@
       <div id="stage" class="stage">
         <div class="prompt-card">
           <h3>Waiting in the Sewer Lobby...</h3>
-          <p style="color: var(--muted); font-size: 0.92rem;">
-            Once everyone joins, click <strong>Start Game</strong>! Everyone writes a prompt, then passes drawings & descriptions around the circle.
+          <p style="color: var(--muted); font-size: 0.9rem;">
+            Tap <strong>Start</strong> with friends, or hit <strong>🧪 Solo Test</strong> to test a 4-round chain by yourself!
           </p>
         </div>
       </div>
@@ -386,7 +590,7 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    // Fix Ctrl+A / keyboard isolation inside Discord iframe
+    // Keyboard isolation inside Discord iframe (Ctrl+A, Ctrl+Z, etc.)
     function enableInputShortcuts(el) {
       el.addEventListener("keydown", (e) => {
         if ((e.ctrlKey || e.metaKey) && ["a", "c", "v", "x", "z"].includes(e.key.toLowerCase())) {
@@ -396,22 +600,92 @@
     }
     enableInputShortcuts(document.getElementById("name-input"));
 
-    // Detect Discord Room ID
     const params = new URLSearchParams(window.location.search);
     const roomId = params.get("instance_id") || params.get("room") || "public-rat-room";
     document.getElementById("sdk-status").textContent = `Room: ${roomId.slice(0, 14)}`;
 
-    const COLORS = ["#000000", "#ffffff", "#ef4444", "#f97316", "#eab308", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#78350f"];
+    // 16-Color Expanded Palette
+    const COLORS = [
+      "#000000", "#52525b", "#a1a1aa", "#ffffff",
+      "#dc2626", "#f97316", "#facc15", "#84cc16",
+      "#16a34a", "#06b6d4", "#2563eb", "#7c3aed",
+      "#db2777", "#fda4af", "#fdba74", "#78350f"
+    ];
+    const STROKE_SIZES = [2, 5, 10, 18, 30, 48];
+
     const myId = "rat_" + Math.random().toString(36).slice(2, 9);
     let myName = "";
     let myAvatar = "";
+    let isSoloMode = false;
+
     let playersMap = {};
     let gameState = { status: "lobby", round: 0, totalRounds: 0, order: [], endTime: 0, revealBookIdx: 0, revealStepIdx: 1 };
     let submissionsMap = {};
     let hasSubmittedThisRound = false;
     let currentRoundRendered = -1;
 
-    // Helper: Reliable Image Download (Blob + fallback for Discord iframe)
+    // Fast Flood-Fill Bucket Algorithm
+    function hexToRgba(hex) {
+      const clean = hex.replace("#", "");
+      const num = parseInt(clean, 16);
+      return [(num >> 16) & 255, (num >> 8) & 255, num & 255, 255];
+    }
+
+    function floodFillCanvas(ctx, startX, startY, fillHex) {
+      const w = ctx.canvas.width;
+      const h = ctx.canvas.height;
+      const x0 = Math.floor(startX);
+      const y0 = Math.floor(startY);
+      if (x0 < 0 || x0 >= w || y0 < 0 || y0 >= h) return;
+
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+      const [fr, fg, fb, fa] = hexToRgba(fillHex);
+
+      const idx0 = (y0 * w + x0) * 4;
+      const tr = data[idx0], tg = data[idx0 + 1], tb = data[idx0 + 2], ta = data[idx0 + 3];
+
+      if (Math.abs(tr - fr) < 8 && Math.abs(tg - fg) < 8 && Math.abs(tb - fb) < 8 && Math.abs(ta - fa) < 8) {
+        return;
+      }
+
+      const tolerance = 38;
+      function matchesTarget(pos) {
+        return (
+          Math.abs(data[pos] - tr) <= tolerance &&
+          Math.abs(data[pos + 1] - tg) <= tolerance &&
+          Math.abs(data[pos + 2] - tb) <= tolerance &&
+          Math.abs(data[pos + 3] - ta) <= tolerance
+        );
+      }
+
+      const visited = new Uint8Array(w * h);
+      const stack = [x0, y0];
+
+      while (stack.length > 0) {
+        const y = stack.pop();
+        const x = stack.pop();
+        const pixelIndex = y * w + x;
+        if (visited[pixelIndex]) continue;
+        const pos = pixelIndex * 4;
+        if (!matchesTarget(pos)) continue;
+
+        visited[pixelIndex] = 1;
+        data[pos] = fr;
+        data[pos + 1] = fg;
+        data[pos + 2] = fb;
+        data[pos + 3] = fa;
+
+        if (x > 0) stack.push(x - 1, y);
+        if (x < w - 1) stack.push(x + 1, y);
+        if (y > 0) stack.push(x, y - 1);
+        if (y < h - 1) stack.push(x, y + 1);
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    // Reliable Image Download Helper
     function triggerImageDownload(dataUrl, filename) {
       try {
         const parts = dataUrl.split(",");
@@ -435,11 +709,11 @@
       }
     }
 
-    // Helper: Stitch an entire book chain into one vertical strip JPEG
+    // Stitch Full Book Strip JPEG
     async function downloadFullBookStrip(bookOwner, chain) {
       const width = 640;
       const padding = 20;
-      let totalHeight = 70; // Title header
+      let totalHeight = 70;
 
       const loadedImages = {};
       for (let i = 0; i < chain.length; i++) {
@@ -460,11 +734,9 @@
       strip.height = totalHeight;
       const sCtx = strip.getContext("2d");
 
-      // Background
       sCtx.fillStyle = "#1e1f22";
       sCtx.fillRect(0, 0, width, totalHeight);
 
-      // Header
       sCtx.fillStyle = "#f2f3f5";
       sCtx.font = "bold 24px 'Segoe UI', sans-serif";
       sCtx.fillText(`🐀 RatDraws — ${bookOwner}'s Chain`, padding, 42);
@@ -500,28 +772,62 @@
       triggerImageDownload(strip.toDataURL("image/jpeg", 0.88), `ratdraws-${safeName}-chain.jpg`);
     }
 
-    // 2. Mini Avatar Canvas
+    // 2. High-Detail 260x260 Avatar Canvas -> Downscaled cleanly to 96x96 PFP
     const avCanvas = document.getElementById("avatar-canvas");
     const avCtx = avCanvas.getContext("2d");
     avCtx.fillStyle = "#ffffff";
     avCtx.fillRect(0, 0, avCanvas.width, avCanvas.height);
     avCtx.lineCap = "round";
     avCtx.lineJoin = "round";
+
     let avColor = "#000000";
+    let avSize = 6;
+    let avTool = "brush";
     let avDrawing = false;
     let avLast = null;
+    let avHistory = [];
+
+    function saveAvSnapshot() {
+      avHistory.push(avCtx.getImageData(0, 0, avCanvas.width, avCanvas.height));
+      if (avHistory.length > 30) avHistory.shift();
+    }
+    saveAvSnapshot();
+
+    function undoAvatar() {
+      if (avHistory.length > 1) {
+        avHistory.pop();
+        avCtx.putImageData(avHistory[avHistory.length - 1], 0, 0);
+      }
+    }
 
     const avSwatches = document.getElementById("avatar-swatches");
-    COLORS.slice(0, 8).forEach((c, idx) => {
+    COLORS.forEach((c, idx) => {
       const btn = document.createElement("div");
       btn.className = "mini-swatch" + (idx === 0 ? " active" : "");
       btn.style.background = c;
+      btn.title = c === "#ffffff" ? "White / Eraser" : c;
       btn.onclick = () => {
         document.querySelectorAll(".mini-swatch").forEach(s => s.classList.remove("active"));
         btn.classList.add("active");
         avColor = c;
       };
       avSwatches.appendChild(btn);
+    });
+
+    document.querySelectorAll(".av-tool-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".av-tool-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        avTool = btn.dataset.tool;
+      };
+    });
+
+    document.querySelectorAll(".av-size-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".av-size-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        avSize = Number(btn.dataset.size);
+      };
     });
 
     function getAvCoords(e) {
@@ -534,62 +840,130 @@
       };
     }
 
-    avCanvas.addEventListener("mousedown", (e) => { avDrawing = true; avLast = getAvCoords(e); });
+    avCanvas.addEventListener("mousedown", (e) => {
+      const pos = getAvCoords(e);
+      if (avTool === "bucket") {
+        floodFillCanvas(avCtx, pos.x, pos.y, avColor);
+        saveAvSnapshot();
+        return;
+      }
+      avDrawing = true;
+      avLast = pos;
+      avCtx.fillStyle = avColor;
+      avCtx.beginPath();
+      avCtx.arc(pos.x, pos.y, avSize / 2, 0, Math.PI * 2);
+      avCtx.fill();
+    });
     avCanvas.addEventListener("mousemove", (e) => {
-      if (!avDrawing) return;
+      if (!avDrawing || avTool !== "brush") return;
       const pos = getAvCoords(e);
       avCtx.strokeStyle = avColor;
-      avCtx.lineWidth = 5;
+      avCtx.lineWidth = avSize;
       avCtx.beginPath();
       avCtx.moveTo(avLast.x, avLast.y);
       avCtx.lineTo(pos.x, pos.y);
       avCtx.stroke();
       avLast = pos;
     });
-    window.addEventListener("mouseup", () => { avDrawing = false; });
-    avCanvas.addEventListener("touchstart", (e) => { e.preventDefault(); avDrawing = true; avLast = getAvCoords(e); }, { passive: false });
+    window.addEventListener("mouseup", () => {
+      if (avDrawing) { avDrawing = false; saveAvSnapshot(); }
+    });
+
+    avCanvas.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      const pos = getAvCoords(e);
+      if (avTool === "bucket") {
+        floodFillCanvas(avCtx, pos.x, pos.y, avColor);
+        saveAvSnapshot();
+        return;
+      }
+      avDrawing = true;
+      avLast = pos;
+      avCtx.fillStyle = avColor;
+      avCtx.beginPath();
+      avCtx.arc(pos.x, pos.y, avSize / 2, 0, Math.PI * 2);
+      avCtx.fill();
+    }, { passive: false });
     avCanvas.addEventListener("touchmove", (e) => {
-      if (!avDrawing) return;
+      if (!avDrawing || avTool !== "brush") return;
       e.preventDefault();
       const pos = getAvCoords(e);
       avCtx.strokeStyle = avColor;
-      avCtx.lineWidth = 5;
+      avCtx.lineWidth = avSize;
       avCtx.beginPath();
       avCtx.moveTo(avLast.x, avLast.y);
       avCtx.lineTo(pos.x, pos.y);
       avCtx.stroke();
       avLast = pos;
     }, { passive: false });
+    window.addEventListener("touchend", () => {
+      if (avDrawing) { avDrawing = false; saveAvSnapshot(); }
+    });
+
+    document.getElementById("avatar-floating-undo").onclick = undoAvatar;
 
     document.getElementById("avatar-clear-btn").onclick = () => {
       avCtx.fillStyle = "#ffffff";
       avCtx.fillRect(0, 0, avCanvas.width, avCanvas.height);
+      saveAvSnapshot();
     };
+
+    function exportDownscaledAvatar() {
+      const pfp = document.createElement("canvas");
+      pfp.width = 96;
+      pfp.height = 96;
+      const pCtx = pfp.getContext("2d");
+      pCtx.imageSmoothingEnabled = true;
+      pCtx.imageSmoothingQuality = "high";
+      pCtx.drawImage(avCanvas, 0, 0, 96, 96);
+      return pfp.toDataURL("image/png");
+    }
 
     // Firebase Refs
     const playersRef = ref(db, `rooms/${roomId}/players`);
     const gameRef = ref(db, `rooms/${roomId}/game`);
     const subsRef = ref(db, `rooms/${roomId}/submissions`);
 
-    // 3. Join Flow
-    function joinGame() {
-      const val = document.getElementById("name-input").value.trim();
-      if (!val) return;
-      myName = val;
-      myAvatar = avCanvas.toDataURL("image/png", 0.7);
+    // 3. Join Flow (Multiplayer vs. Solo Test Mode)
+    function enterLobby(solo) {
+      const rawName = document.getElementById("name-input").value.trim();
+      myName = rawName || (solo ? "TestRat" : "");
+      if (!myName) return;
+
+      isSoloMode = solo;
+      myAvatar = exportDownscaledAvatar();
       document.getElementById("join-overlay").style.display = "none";
 
-      const myPlayerRef = ref(db, `rooms/${roomId}/players/${myId}`);
-      set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: Date.now() });
-      onDisconnect(myPlayerRef).remove();
+      if (isSoloMode) {
+        document.getElementById("mode-pill").style.display = "inline-block";
+        playersMap = {
+          [myId]: { name: myName, avatar: myAvatar, joinedAt: 1 }
+        };
+        renderPlayers();
+        startSoloTestGame();
+      } else {
+        document.getElementById("lobby-solo-btn").style.display = "inline-block";
+        const myPlayerRef = ref(db, `rooms/${roomId}/players/${myId}`);
+        set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: Date.now() });
+        onDisconnect(myPlayerRef).remove();
+      }
     }
 
-    document.getElementById("join-btn").onclick = joinGame;
+    document.getElementById("join-btn").onclick = () => enterLobby(false);
+    document.getElementById("solo-test-btn").onclick = () => enterLobby(true);
     document.getElementById("name-input").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") joinGame();
+      if (e.key === "Enter") enterLobby(false);
     });
 
-    // 4. Render Players Sidebar
+    document.getElementById("lobby-solo-btn").onclick = () => {
+      isSoloMode = true;
+      document.getElementById("mode-pill").style.display = "inline-block";
+      document.getElementById("lobby-solo-btn").style.display = "none";
+      playersMap = { [myId]: { name: myName, avatar: myAvatar, joinedAt: 1 } };
+      startSoloTestGame();
+    };
+
+    // 4. Render Players Sidebar / Mobile Strip
     function renderPlayers() {
       const list = document.getElementById("player-list");
       const entries = Object.entries(playersMap).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
@@ -614,18 +988,40 @@
     }
 
     onValue(playersRef, (snap) => {
+      if (isSoloMode) return;
       playersMap = snap.val() || {};
       renderPlayers();
     });
 
     onValue(subsRef, (snap) => {
+      if (isSoloMode) return;
       submissionsMap = snap.val() || {};
       renderPlayers();
       checkAutoAdvanceRound();
     });
 
-    // 5. Start Game & Round Progression
+    // 5. Start Game & Solo Test Logic
+    function startSoloTestGame() {
+      submissionsMap = {};
+      currentRoundRendered = -1;
+      hasSubmittedThisRound = false;
+      gameState = {
+        status: "playing",
+        round: 0,
+        totalRounds: 4,
+        order: [myId],
+        endTime: Date.now() + 90000,
+        revealBookIdx: 0,
+        revealStepIdx: 1
+      };
+      syncUiFromGameState();
+    }
+
     document.getElementById("start-game-btn").onclick = () => {
+      if (isSoloMode) {
+        startSoloTestGame();
+        return;
+      }
       const order = Object.keys(playersMap).sort((a, b) => (playersMap[a].joinedAt || 0) - (playersMap[b].joinedAt || 0));
       if (order.length === 0) return;
 
@@ -642,6 +1038,7 @@
     };
 
     function getTargetBookOwnerId(round, order) {
+      if (isSoloMode) return myId;
       const myIdx = order.indexOf(myId);
       if (myIdx === -1 || order.length === 0) return myId;
       const targetIdx = (myIdx + round) % order.length;
@@ -649,6 +1046,7 @@
     }
 
     function getPreviousAuthorId(round, order) {
+      if (isSoloMode) return myId;
       const myIdx = order.indexOf(myId);
       const prevIdx = (myIdx + 1) % order.length;
       return order[prevIdx];
@@ -658,17 +1056,21 @@
       if (hasSubmittedThisRound) return;
       hasSubmittedThisRound = true;
       const bookOwnerId = getTargetBookOwnerId(gameState.round, gameState.order);
-      set(ref(db, `rooms/${roomId}/submissions/${gameState.round}/${myId}`), {
-        authorId: myId,
-        bookOwnerId,
-        type,
-        content
-      });
-      renderWaitingScreen();
+      const entry = { authorId: myId, bookOwnerId, type, content };
+
+      if (isSoloMode) {
+        if (!submissionsMap[gameState.round]) submissionsMap[gameState.round] = {};
+        submissionsMap[gameState.round][myId] = entry;
+        renderPlayers();
+        advanceToNextRound();
+      } else {
+        set(ref(db, `rooms/${roomId}/submissions/${gameState.round}/${myId}`), entry);
+        renderWaitingScreen();
+      }
     }
 
     function checkAutoAdvanceRound() {
-      if (gameState.status !== "playing") return;
+      if (isSoloMode || gameState.status !== "playing") return;
       const order = gameState.order || [];
       if (order[0] !== myId) return;
 
@@ -681,6 +1083,16 @@
 
     function advanceToNextRound() {
       const nextRound = gameState.round + 1;
+      if (isSoloMode) {
+        if (nextRound >= gameState.totalRounds) {
+          gameState = { ...gameState, status: "reveal", endTime: 0, revealBookIdx: 0, revealStepIdx: 1 };
+        } else {
+          gameState = { ...gameState, round: nextRound, endTime: Date.now() + 90000 };
+        }
+        syncUiFromGameState();
+        return;
+      }
+
       if (nextRound >= gameState.totalRounds) {
         update(gameRef, {
           status: "reveal",
@@ -698,22 +1110,19 @@
     }
 
     // 6. Render Active Round UI
-    onValue(gameRef, (snap) => {
-      if (!snap.exists()) return;
-      gameState = snap.val();
+    function syncUiFromGameState() {
       renderPlayers();
-
       const badge = document.getElementById("round-badge");
       const startBtn = document.getElementById("start-game-btn");
 
       if (gameState.status === "lobby") {
         currentRoundRendered = -1;
         badge.textContent = "LOBBY";
-        startBtn.textContent = "Start Game";
+        startBtn.textContent = "Start";
       } else if (gameState.status === "playing") {
         startBtn.textContent = "Restart";
         const isDrawRound = gameState.round % 2 === 1;
-        badge.textContent = `ROUND ${gameState.round + 1} / ${gameState.totalRounds} — ${isDrawRound ? "DRAW!" : "WRITE!"}`;
+        badge.textContent = `R${gameState.round + 1}/${gameState.totalRounds} • ${isDrawRound ? "DRAW!" : "WRITE!"}`;
 
         if (currentRoundRendered !== gameState.round) {
           currentRoundRendered = gameState.round;
@@ -728,10 +1137,16 @@
         }
       } else if (gameState.status === "reveal") {
         currentRoundRendered = -1;
-        badge.textContent = "ALBUM REVEAL 📖";
-        startBtn.textContent = "Play Again";
+        badge.textContent = "ALBUM 📖";
+        startBtn.textContent = "Replay";
         renderRevealStage();
       }
+    }
+
+    onValue(gameRef, (snap) => {
+      if (isSoloMode || !snap.exists()) return;
+      gameState = snap.val();
+      syncUiFromGameState();
     });
 
     function renderWaitingScreen() {
@@ -758,10 +1173,10 @@
 
       stage.innerHTML = `
         <div class="prompt-card">
-          <h3>${isFirstRound ? "✍️ Write a funny prompt to start!" : "🤔 What is going on in this drawing?"}</h3>
+          <h3>${isFirstRound ? "✍️ Write a funny prompt!" : "🤔 What is going on here?"}</h3>
           ${prevDrawingHtml}
           <input id="round-text-input" class="prompt-input" type="text" maxlength="80" placeholder="${isFirstRound ? "e.g. A rat riding a skateboard into a volcano" : "Describe what you see..."}" autocomplete="off" />
-          <button id="submit-text-btn" class="green" style="width: 100%; padding: 10px;">Done</button>
+          <button id="submit-text-btn" class="green" style="width: 100%; padding: 12px; font-size: 1rem;">Done ✅</button>
         </div>
       `;
 
@@ -789,17 +1204,28 @@
         <div class="draw-stage">
           <div class="target-prompt-banner">🎨 Draw: "${promptText}"</div>
           <div class="canvas-wrap">
+            <button type="button" id="floating-undo-btn" class="floating-undo-btn" title="Undo (Ctrl+Z)">↩</button>
             <canvas id="board" width="800" height="520"></canvas>
           </div>
           <div class="toolbar">
-            <div class="colors" id="color-swatches"></div>
-            <div class="sizes">
-              <button type="button" class="secondary size-btn" data-size="3">S</button>
-              <button type="button" class="secondary size-btn" data-size="8">M</button>
-              <button type="button" class="secondary size-btn" data-size="18">L</button>
-              <button type="button" id="undo-btn" class="secondary">Undo</button>
-              <button type="button" id="clear-btn" class="red">Clear</button>
-              <button type="button" id="submit-draw-btn" class="green">Done</button>
+            <div class="toolbar-row">
+              <div class="colors" id="color-swatches"></div>
+              <label class="custom-color-wrap" title="Pick custom color">
+                <span>🎨</span>
+                <input type="color" id="custom-color-picker" value="#000000" />
+              </label>
+            </div>
+            <div class="toolbar-row">
+              <div class="tools-group">
+                <button type="button" class="secondary tool-btn active" data-tool="brush">🖌️ Brush</button>
+                <button type="button" class="secondary tool-btn" data-tool="bucket">🪣 Fill</button>
+                <button type="button" class="secondary tool-btn" data-tool="eraser">🧽 Eraser</button>
+              </div>
+              <div class="sizes-group" id="size-buttons"></div>
+              <div class="tools-group">
+                <button type="button" id="clear-btn" class="red">Clear</button>
+                <button type="button" id="submit-draw-btn" class="green">Done ✅</button>
+              </div>
             </div>
           </div>
         </div>
@@ -813,17 +1239,25 @@
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      let brush = { color: "#000000", size: 6 };
+      let brush = { color: "#000000", size: 5, tool: "brush" };
       let drawing = false;
       let last = null;
       let history = [];
 
       function saveSnapshot() {
         history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
-        if (history.length > 25) history.shift();
+        if (history.length > 35) history.shift();
       }
       saveSnapshot();
 
+      function undoStroke() {
+        if (history.length > 1) {
+          history.pop();
+          ctx.putImageData(history[history.length - 1], 0, 0);
+        }
+      }
+
+      // Build 16 Swatches
       const swatchWrap = document.getElementById("color-swatches");
       COLORS.forEach((c, idx) => {
         const btn = document.createElement("div");
@@ -833,12 +1267,48 @@
           document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
           btn.classList.add("active");
           brush.color = c;
+          document.getElementById("custom-color-picker").value = c;
+          if (brush.tool === "eraser") {
+            brush.tool = "brush";
+            document.querySelectorAll(".tool-btn").forEach(b => b.classList.toggle("active", b.dataset.tool === "brush"));
+          }
         };
         swatchWrap.appendChild(btn);
       });
 
-      document.querySelectorAll(".size-btn").forEach(btn => {
-        btn.onclick = () => { brush.size = Number(btn.dataset.size); };
+      document.getElementById("custom-color-picker").oninput = (e) => {
+        document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+        brush.color = e.target.value;
+        if (brush.tool === "eraser") {
+          brush.tool = "brush";
+          document.querySelectorAll(".tool-btn").forEach(b => b.classList.toggle("active", b.dataset.tool === "brush"));
+        }
+      };
+
+      // Build 6 Stroke Size Buttons
+      const sizeWrap = document.getElementById("size-buttons");
+      STROKE_SIZES.forEach((sz) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "secondary size-btn" + (sz === brush.size ? " active" : "");
+        btn.title = `${sz}px`;
+        const dotDiameter = Math.max(3, Math.min(20, Math.round(sz * 0.45)));
+        btn.innerHTML = `<span class="size-dot" style="width:${dotDiameter}px; height:${dotDiameter}px;"></span>`;
+        btn.onclick = () => {
+          document.querySelectorAll(".size-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          brush.size = sz;
+        };
+        sizeWrap.appendChild(btn);
+      });
+
+      // Tool Mode Buttons
+      document.querySelectorAll(".tool-btn").forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll(".tool-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          brush.tool = btn.dataset.tool;
+        };
       });
 
       function getCoords(e) {
@@ -851,11 +1321,29 @@
         };
       }
 
-      canvas.addEventListener("mousedown", (e) => { drawing = true; last = getCoords(e); });
-      canvas.addEventListener("mousemove", (e) => {
-        if (!drawing) return;
+      function activeStrokeColor() {
+        return brush.tool === "eraser" ? "#ffffff" : brush.color;
+      }
+
+      canvas.addEventListener("mousedown", (e) => {
         const pos = getCoords(e);
-        ctx.strokeStyle = brush.color;
+        if (brush.tool === "bucket") {
+          floodFillCanvas(ctx, pos.x, pos.y, brush.color);
+          saveSnapshot();
+          return;
+        }
+        drawing = true;
+        last = pos;
+        ctx.fillStyle = activeStrokeColor();
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, brush.size / 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      canvas.addEventListener("mousemove", (e) => {
+        if (!drawing || brush.tool === "bucket") return;
+        const pos = getCoords(e);
+        ctx.strokeStyle = activeStrokeColor();
         ctx.lineWidth = brush.size;
         ctx.beginPath();
         ctx.moveTo(last.x, last.y);
@@ -863,16 +1351,32 @@
         ctx.stroke();
         last = pos;
       });
+
       window.addEventListener("mouseup", () => {
         if (drawing) { drawing = false; saveSnapshot(); }
       });
 
-      canvas.addEventListener("touchstart", (e) => { e.preventDefault(); drawing = true; last = getCoords(e); }, { passive: false });
-      canvas.addEventListener("touchmove", (e) => {
-        if (!drawing) return;
+      canvas.addEventListener("touchstart", (e) => {
         e.preventDefault();
         const pos = getCoords(e);
-        ctx.strokeStyle = brush.color;
+        if (brush.tool === "bucket") {
+          floodFillCanvas(ctx, pos.x, pos.y, brush.color);
+          saveSnapshot();
+          return;
+        }
+        drawing = true;
+        last = pos;
+        ctx.fillStyle = activeStrokeColor();
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, brush.size / 2, 0, Math.PI * 2);
+        ctx.fill();
+      }, { passive: false });
+
+      canvas.addEventListener("touchmove", (e) => {
+        if (!drawing || brush.tool === "bucket") return;
+        e.preventDefault();
+        const pos = getCoords(e);
+        ctx.strokeStyle = activeStrokeColor();
         ctx.lineWidth = brush.size;
         ctx.beginPath();
         ctx.moveTo(last.x, last.y);
@@ -880,16 +1384,20 @@
         ctx.stroke();
         last = pos;
       }, { passive: false });
+
       window.addEventListener("touchend", () => {
         if (drawing) { drawing = false; saveSnapshot(); }
       });
 
-      document.getElementById("undo-btn").onclick = () => {
-        if (history.length > 1) {
-          history.pop();
-          ctx.putImageData(history[history.length - 1], 0, 0);
+      document.getElementById("floating-undo-btn").onclick = undoStroke;
+
+      const keyUndoHandler = (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && document.getElementById("board")) {
+          e.preventDefault();
+          undoStroke();
         }
       };
+      window.addEventListener("keydown", keyUndoHandler);
 
       document.getElementById("clear-btn").onclick = () => {
         ctx.fillStyle = "#ffffff";
@@ -898,12 +1406,13 @@
       };
 
       document.getElementById("submit-draw-btn").onclick = () => {
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+        window.removeEventListener("keydown", keyUndoHandler);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
         submitRoundEntry("draw", dataUrl);
       };
     }
 
-    // 7. Album Reveal Stage (Synchronized + Download Buttons!)
+    // 7. Album Reveal Stage
     function renderRevealStage() {
       const stage = document.getElementById("stage");
       const order = gameState.order || [];
@@ -932,7 +1441,7 @@
                 ${author.avatar ? `<img src="${author.avatar}" alt="" />` : ""}
                 <span>${author.name} ${item.type === "draw" ? "drew:" : "wrote:"}</span>
               </div>
-              ${item.type === "draw" ? `<button type="button" class="dl-mini-btn" data-step-idx="${i}">💾 Save Drawing</button>` : ""}
+              ${item.type === "draw" ? `<button type="button" class="dl-mini-btn" data-step-idx="${i}">💾 Save</button>` : ""}
             </div>
             ${item.type === "draw"
               ? `<img class="album-img" src="${item.content}" alt="Drawing" />`
@@ -944,12 +1453,12 @@
       stage.innerHTML = `
         <div class="album-wrap">
           <div class="album-header-bar">
-            <h3>📖 ${bookOwner}'s Book (${bookIdx + 1}/${order.length})</h3>
-            <div style="display:flex; gap:8px; align-items:center;">
-              <button type="button" id="download-chain-btn" class="secondary">📸 Save Full Strip</button>
+            <h4 style="font-size:0.98rem;">📖 ${bookOwner}'s Book (${bookIdx + 1}/${order.length})</h4>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" id="download-chain-btn" class="secondary" style="font-size:0.8rem; padding:6px 10px;">📸 Strip</button>
               ${isHost
-                ? `<button id="reveal-next-btn" class="green">${visibleCount < chain.length ? "Reveal Next" : (bookIdx + 1 < order.length ? "Next Book ➡️" : "Finish 🎉")}</button>`
-                : `<small style="color:var(--muted);">Host controls reveal</small>`}
+                ? `<button id="reveal-next-btn" class="green" style="font-size:0.82rem; padding:6px 10px;">${visibleCount < chain.length ? "Next Step" : (bookIdx + 1 < order.length ? "Next Book ➡️" : "Finish 🎉")}</button>`
+                : `<small style="color:var(--muted);">Host controls</small>`}
             </div>
           </div>
           <div class="album-feed" id="album-feed">${stepsHtml}</div>
@@ -959,7 +1468,6 @@
       const feed = document.getElementById("album-feed");
       feed.scrollTop = feed.scrollHeight;
 
-      // Wire individual drawing download buttons
       stage.querySelectorAll(".dl-mini-btn").forEach(btn => {
         btn.onclick = () => {
           const idx = Number(btn.dataset.stepIdx);
@@ -970,7 +1478,6 @@
         };
       });
 
-      // Wire full-chain strip download button
       document.getElementById("download-chain-btn").onclick = () => {
         downloadFullBookStrip(bookOwner, chain.slice(0, visibleCount));
       };
@@ -978,11 +1485,26 @@
       if (isHost) {
         document.getElementById("reveal-next-btn").onclick = () => {
           if (visibleCount < chain.length) {
-            update(gameRef, { revealStepIdx: visibleCount + 1 });
+            if (isSoloMode) {
+              gameState.revealStepIdx = visibleCount + 1;
+              renderRevealStage();
+            } else {
+              update(gameRef, { revealStepIdx: visibleCount + 1 });
+            }
           } else if (bookIdx + 1 < order.length) {
-            update(gameRef, { revealBookIdx: bookIdx + 1, revealStepIdx: 1 });
+            if (isSoloMode) {
+              gameState.revealBookIdx = bookIdx + 1;
+              gameState.revealStepIdx = 1;
+              renderRevealStage();
+            } else {
+              update(gameRef, { revealBookIdx: bookIdx + 1, revealStepIdx: 1 });
+            }
           } else {
-            update(gameRef, { status: "lobby", round: 0 });
+            if (isSoloMode) {
+              startSoloTestGame();
+            } else {
+              update(gameRef, { status: "lobby", round: 0 });
+            }
           }
         };
       }
@@ -1001,7 +1523,7 @@
       if (left === 0 && !hasSubmittedThisRound) {
         const isDrawRound = gameState.round % 2 === 1;
         if (isDrawRound && activeCanvasRef) {
-          submitRoundEntry("draw", activeCanvasRef.toDataURL("image/jpeg", 0.72));
+          submitRoundEntry("draw", activeCanvasRef.toDataURL("image/jpeg", 0.75));
         } else {
           const inp = document.getElementById("round-text-input");
           submitRoundEntry("text", (inp && inp.value.trim()) || "Out of time!");
