@@ -56,12 +56,12 @@
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid var(--border);
-      gap: 10px;
+      gap: 8px;
       flex-shrink: 0;
     }
     .brand {
       font-weight: 800;
-      font-size: 1.15rem;
+      font-size: 1.1rem;
       letter-spacing: -0.02em;
       display: flex;
       align-items: center;
@@ -70,6 +70,22 @@
       background: linear-gradient(135deg, var(--lavender), var(--peach));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+    }
+    .room-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: rgba(137, 207, 240, 0.14);
+      color: var(--sky);
+      border: 1px solid rgba(137, 207, 240, 0.35);
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      -webkit-text-fill-color: var(--sky);
+      transition: background 0.15s;
+    }
+    .room-pill:hover {
+      background: rgba(137, 207, 240, 0.25);
     }
     .mode-pill {
       display: none;
@@ -208,7 +224,7 @@
     /* Mobile Responsive Layout */
     @media (max-width: 760px) {
       header { padding: 7px 10px; gap: 6px; }
-      .round-badge { font-size: 0.78rem; padding: 4px 10px; }
+      .round-badge { font-size: 0.76rem; padding: 4px 9px; }
       main {
         grid-template-columns: 1fr;
         grid-template-rows: auto 1fr;
@@ -297,10 +313,10 @@
     }
     .target-prompt-banner {
       background: var(--surface-elevated);
-      padding: 9px 14px;
+      padding: 8px 14px;
       border-radius: 12px;
       text-align: center;
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 700;
       color: var(--butter);
       border: 1px solid rgba(247, 212, 134, 0.32);
@@ -323,30 +339,167 @@
       touch-action: none;
     }
 
-    /* Floating Quick-Tap Undo Arrow */
-    .floating-undo-btn {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      z-index: 15;
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      background: rgba(23, 24, 34, 0.86);
-      color: var(--lavender);
-      border: 1.5px solid var(--lavender);
-      font-size: 1.25rem;
-      font-weight: 800;
+    /* Compact Segmented Color Bar */
+    .color-bar {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      height: 28px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface-elevated);
+      flex-shrink: 0;
+    }
+    .color-seg {
+      flex: 1;
+      height: 100%;
+      border: none;
+      padding: 0;
+      border-radius: 0;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .color-seg:hover {
+      z-index: 2;
+      filter: brightness(1.08);
+    }
+    .color-seg.active {
+      z-index: 3;
+      box-shadow: inset 0 0 0 2.5px #ffffff, inset 0 0 0 4px #171822;
+    }
+    .color-picker-seg {
+      width: 34px;
+      height: 100%;
+      flex-shrink: 0;
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(6px);
+      background: conic-gradient(from 0deg, #f79cb0, #f7d486, #7ce3b3, #89cff0, #b89cf7, #f79cb0);
+      cursor: pointer;
+      border-left: 1.5px solid var(--border-strong);
     }
-    .floating-undo-btn:active {
-      transform: scale(0.92);
+    .color-picker-seg input[type="color"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    /* Brush Size Slider Bar */
+    .size-slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-elevated);
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      flex: 1;
+      min-width: 120px;
+      max-width: 220px;
+    }
+    .slider-dot-sm {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .slider-dot-lg {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+    input[type="range"].brush-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].brush-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
       background: var(--lavender);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+    }
+    input[type="range"].brush-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--lavender);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+    }
+    .brush-preview-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brush-preview-dot {
+      border-radius: 50%;
+      background: #18181b;
+      display: block;
+    }
+
+    /* Icon Tool Buttons */
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .icon-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .icon-btn:hover {
+      background: #34384e;
+    }
+    .icon-btn.active {
+      background: var(--lavender);
+      color: var(--text-dark);
+      border-color: var(--lavender);
+    }
+    .icon-btn.danger {
+      color: var(--peach);
+    }
+    .icon-btn.danger:hover {
+      background: var(--peach);
       color: var(--text-dark);
     }
 
@@ -368,83 +521,17 @@
       flex-wrap: wrap;
       gap: 6px;
     }
-    .colors {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .swatch {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.85);
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: transform 0.15s ease;
-    }
-    .swatch.active {
-      transform: scale(1.22);
-      box-shadow: 0 0 0 2.5px var(--lavender);
-    }
-    .custom-color-wrap {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      background: var(--surface-elevated);
-      padding: 3px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      font-weight: 600;
-      cursor: pointer;
-    }
-    input[type="color"] {
-      width: 20px;
-      height: 20px;
-      border: none;
-      background: none;
-      cursor: pointer;
-      padding: 0;
-    }
-    .tools-group, .sizes-group {
+    .tools-group {
       display: flex;
       gap: 5px;
       align-items: center;
-      flex-wrap: wrap;
-    }
-    .tool-btn.active, .size-btn.active {
-      background: var(--lavender);
-      color: var(--text-dark);
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
-    }
-    .size-btn {
-      width: 30px;
-      height: 30px;
-      padding: 0;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .size-dot {
-      background: currentColor;
-      border-radius: 50%;
-      display: block;
     }
 
     @media (max-width: 760px) {
       .target-prompt-banner { font-size: 0.88rem; padding: 6px 10px; }
-      .colors {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        max-width: calc(100vw - 95px);
-        padding: 3px 2px;
-      }
-      .swatch { width: 26px; height: 26px; }
-      .size-btn { width: 28px; height: 28px; }
-      .tool-btn { padding: 6px 9px; font-size: 0.78rem; }
+      .color-bar { height: 26px; }
+      .icon-btn { width: 32px; height: 32px; }
+      .size-slider-wrap { max-width: 165px; padding: 4px 8px; }
     }
 
     /* Album Reveal Stage */
@@ -615,22 +702,22 @@
     }
     .modal {
       background: var(--surface);
-      padding: 20px;
+      padding: 18px;
       border-radius: 22px;
       width: 100%;
-      max-width: 460px;
+      max-width: 430px;
       max-height: 96dvh;
       overflow-y: auto;
       text-align: center;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       border: 1px solid var(--border-strong);
       box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
     }
     .modal h2 {
-      font-size: 1.45rem;
+      font-size: 1.4rem;
       font-weight: 800;
       background: linear-gradient(135deg, var(--lavender), var(--peach));
       -webkit-background-clip: text;
@@ -670,18 +757,11 @@
       border-radius: 16px;
       border: 1px solid var(--border);
       width: 100%;
-      position: relative;
-    }
-    .avatar-stage-wrap {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
     }
     .avatar-circle-frame {
       position: relative;
-      width: 240px;
-      height: 240px;
+      width: 215px;
+      height: 215px;
       border-radius: 50%;
       overflow: hidden;
       border: 3px solid var(--lavender);
@@ -689,47 +769,64 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
     canvas#avatar-canvas {
-      width: 240px;
-      height: 240px;
+      width: 215px;
+      height: 215px;
       display: block;
       cursor: crosshair;
       touch-action: none;
     }
-    .avatar-floating-undo {
-      position: absolute;
-      top: 4px;
-      right: -6px;
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      background: var(--surface-elevated);
-      color: var(--lavender);
-      border: 1.5px solid var(--lavender);
-      font-size: 1.1rem;
-      font-weight: 800;
+    .avatar-controls-row {
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0;
-      z-index: 5;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      gap: 6px;
+      width: 100%;
+      flex-wrap: wrap;
     }
-    .avatar-tools { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: center; }
-    .mini-swatch {
-      width: 21px;
-      height: 21px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.85);
-      cursor: pointer;
+    .join-fields-row {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 8px;
+      width: 100%;
     }
-    .mini-swatch.active {
-      transform: scale(1.2);
-      box-shadow: 0 0 0 2px var(--lavender);
+    .room-code-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--surface-deep);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
     }
-    .avatar-btn-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    .room-code-wrap input {
+      width: 100%;
+      padding: 10px 8px;
+      border: none;
+      background: transparent;
+      color: var(--sky);
+      font-size: 15px;
+      font-weight: 700;
+      text-align: center;
+      text-transform: uppercase;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .gen-room-btn {
+      padding: 0 9px;
+      height: 100%;
+      border-radius: 0;
+      background: rgba(137, 207, 240, 0.14);
+      color: var(--sky);
+      font-size: 0.72rem;
+      border-left: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .gen-room-btn:hover {
+      background: rgba(137, 207, 240, 0.25);
+    }
     .modal input[type="text"].name-field {
       width: 100%;
-      padding: 11px 14px;
+      padding: 10px 12px;
       border-radius: 12px;
       border: 1px solid var(--border-strong);
       background: var(--surface-deep);
@@ -750,14 +847,14 @@
       width: 100%;
     }
     @media (max-width: 400px) {
-      .avatar-circle-frame, canvas#avatar-canvas { width: 200px; height: 200px; }
-      .join-actions { grid-template-columns: 1fr; }
+      .avatar-circle-frame, canvas#avatar-canvas { width: 185px; height: 185px; }
+      .join-fields-row, .join-actions { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
 
-  <!-- Standalone Image Viewer Mode (when opening a shared link ?view=...) -->
+  <!-- Standalone Image Viewer Mode -->
   <div id="viewer-overlay" class="overlay-backdrop" style="display:none; z-index:70;">
     <div class="modal" style="max-width: 680px;">
       <h2 id="viewer-title">RatDraws Artwork</h2>
@@ -770,7 +867,7 @@
     </div>
   </div>
 
-  <!-- Share / Save Modal (Works inside Discord Activity Sandbox!) -->
+  <!-- Share / Save Modal -->
   <div id="share-overlay" class="overlay-backdrop" style="display:none; z-index:60;">
     <div class="modal" style="max-width: 520px;">
       <h2>Share or Save</h2>
@@ -794,33 +891,56 @@
   <div id="join-overlay" class="overlay-backdrop">
     <div class="modal">
       <h2>RatDraws</h2>
-      <p style="color: var(--text-muted); font-size: 0.84rem;">Sketch your profile picture before joining</p>
+      <p style="color: var(--text-muted); font-size: 0.82rem;">Sketch your profile picture & pick a room code</p>
 
       <div class="avatar-editor">
-        <div class="avatar-stage-wrap">
-          <div class="avatar-circle-frame">
-            <canvas id="avatar-canvas" width="260" height="260"></canvas>
-          </div>
-          <button type="button" id="avatar-floating-undo" class="avatar-floating-undo" title="Undo">↩</button>
+        <div class="avatar-circle-frame">
+          <canvas id="avatar-canvas" width="260" height="260"></canvas>
         </div>
-        <div class="avatar-tools" id="avatar-swatches"></div>
-        <div class="avatar-btn-row">
-          <button type="button" class="secondary av-tool-btn active" data-tool="brush" style="font-size: 0.75rem; padding: 5px 9px;">Brush</button>
-          <button type="button" class="secondary av-tool-btn" data-tool="bucket" style="font-size: 0.75rem; padding: 5px 9px;">Fill</button>
-          <button type="button" class="secondary av-size-btn" data-size="2" style="font-size: 0.75rem; padding: 5px 8px;">2px</button>
-          <button type="button" class="secondary av-size-btn active" data-size="6" style="font-size: 0.75rem; padding: 5px 8px;">6px</button>
-          <button type="button" class="secondary av-size-btn" data-size="14" style="font-size: 0.75rem; padding: 5px 8px;">14px</button>
-          <button type="button" class="secondary av-size-btn" data-size="26" style="font-size: 0.75rem; padding: 5px 8px;">26px</button>
-          <button type="button" id="avatar-clear-btn" class="peach" style="font-size: 0.75rem; padding: 5px 9px;">Clear</button>
+
+        <!-- Compact Single Color Bar -->
+        <div id="avatar-color-bar" class="color-bar"></div>
+
+        <!-- Icon Tools + Smooth Size Slider -->
+        <div class="avatar-controls-row">
+          <button type="button" class="icon-btn av-tool-btn active" data-tool="brush" title="Brush">
+            <svg viewBox="0 0 24 24"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
+          </button>
+          <button type="button" class="icon-btn av-tool-btn" data-tool="bucket" title="Fill">
+            <svg viewBox="0 0 24 24"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg>
+          </button>
+
+          <div class="size-slider-wrap" title="Brush Size">
+            <span class="slider-dot-sm"></span>
+            <input type="range" id="av-size-slider" class="brush-slider" min="2" max="34" value="6" />
+            <span class="slider-dot-lg"></span>
+            <span class="brush-preview-badge"><span id="av-size-preview" class="brush-preview-dot" style="width:6px; height:6px;"></span></span>
+          </div>
+
+          <button type="button" id="avatar-undo-btn" class="icon-btn" title="Undo">
+            <svg viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button type="button" id="avatar-redo-btn" class="icon-btn" title="Redo">
+            <svg viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+          </button>
+          <button type="button" id="avatar-clear-btn" class="icon-btn danger" title="Clear">
+            <svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          </button>
         </div>
       </div>
 
-      <input id="name-input" class="name-field" type="text" maxlength="18" placeholder="Display name" />
+      <div class="join-fields-row">
+        <input id="name-input" class="name-field" type="text" maxlength="18" placeholder="Display name" />
+        <div class="room-code-wrap" title="Share this code with your group">
+          <input id="room-code-input" type="text" maxlength="12" placeholder="ROOM" />
+          <button type="button" id="gen-room-btn" class="gen-room-btn" title="Generate new room code">New</button>
+        </div>
+      </div>
+
       <div class="join-actions">
         <button id="join-btn" class="mint" style="padding: 11px;">Join Room</button>
         <button id="solo-test-btn" class="butter" style="padding: 11px;">Solo Test</button>
       </div>
-      <small id="sdk-status" style="color: var(--text-muted); font-size: 0.74rem;">Connecting...</small>
     </div>
   </div>
 
@@ -828,6 +948,7 @@
   <header>
     <div class="brand">
       <span>RatDraws</span>
+      <span id="room-pill" class="room-pill" title="Click to copy room code">ROOM</span>
       <span id="mode-pill" class="mode-pill">SOLO</span>
     </div>
     <div id="round-badge" class="round-badge">LOBBY</div>
@@ -852,7 +973,7 @@
         <div class="prompt-card">
           <h3>Waiting in Lobby</h3>
           <p style="color: var(--text-muted); font-size: 0.9rem;">
-            Press <strong>Start</strong> once everyone joins, or choose <strong>Solo Test</strong> to try a 4-round chain on your own.
+            Share your room code with your group, then press <strong>Start</strong> once everyone is in.
           </p>
         </div>
       </div>
@@ -929,16 +1050,30 @@
     // Keyboard isolation inside Discord iframe
     function enableInputShortcuts(el) {
       el.addEventListener("keydown", (e) => {
-        if ((e.ctrlKey || e.metaKey) && ["a", "c", "v", "x", "z"].includes(e.key.toLowerCase())) {
+        if ((e.ctrlKey || e.metaKey) && ["a", "c", "v", "x", "z", "y"].includes(e.key.toLowerCase())) {
           e.stopPropagation();
         }
       });
     }
     enableInputShortcuts(document.getElementById("name-input"));
+    enableInputShortcuts(document.getElementById("room-code-input"));
     enableInputShortcuts(document.getElementById("share-link-input"));
 
-    const roomId = params.get("instance_id") || params.get("room") || "public-rat-room";
-    document.getElementById("sdk-status").textContent = `Room: ${roomId.slice(0, 14)}`;
+    // Room Code Setup (supports multiple independent rooms!)
+    function randomRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    const roomCodeInput = document.getElementById("room-code-input");
+    const presetRoom = (params.get("room") || "").trim().toUpperCase();
+    roomCodeInput.value = presetRoom || "MAIN";
+
+    document.getElementById("gen-room-btn").onclick = () => {
+      roomCodeInput.value = randomRoomCode();
+    };
 
     // 16-Color Palette
     const COLORS = [
@@ -947,16 +1082,17 @@
       "#16a34a", "#06b6d4", "#3b82f6", "#8b5cf6",
       "#ec4899", "#fda4af", "#fdba74", "#78350f"
     ];
-    const STROKE_SIZES = [2, 5, 10, 18, 30, 48];
 
     const myId = "p_" + Math.random().toString(36).slice(2, 9);
     let myName = "";
     let myAvatar = "";
     let isSoloMode = false;
+    let activeRoomId = "MAIN";
 
     let playersMap = {};
     let gameState = {
       status: "lobby",
+      gameId: "",
       round: 0,
       totalRounds: 0,
       order: [],
@@ -967,7 +1103,8 @@
     };
     let submissionsMap = {};
     let hasSubmittedThisRound = false;
-    let currentRoundRendered = -1;
+    let currentRoundRenderedKey = "";
+    let roundOpenedAt = 0;
 
     // Reveal animation & auto-advance tracking
     let activeReplayAnimId = null;
@@ -983,6 +1120,36 @@
         clearTimeout(activeAutoRevealTimer);
         activeAutoRevealTimer = null;
       }
+    }
+
+    // Build compact segmented color bar
+    function buildColorBar(containerEl, initialColor, onSelectColor) {
+      containerEl.innerHTML = "";
+      COLORS.forEach((c, idx) => {
+        const seg = document.createElement("button");
+        seg.type = "button";
+        seg.className = "color-seg" + (idx === 0 ? " active" : "");
+        seg.style.background = c;
+        seg.onclick = () => {
+          containerEl.querySelectorAll(".color-seg").forEach(s => s.classList.remove("active"));
+          seg.classList.add("active");
+          onSelectColor(c);
+        };
+        containerEl.appendChild(seg);
+      });
+
+      const pickerWrap = document.createElement("label");
+      pickerWrap.className = "color-picker-seg";
+      pickerWrap.title = "Custom Color";
+      const pickerInput = document.createElement("input");
+      pickerInput.type = "color";
+      pickerInput.value = initialColor;
+      pickerInput.oninput = (e) => {
+        containerEl.querySelectorAll(".color-seg").forEach(s => s.classList.remove("active"));
+        onSelectColor(e.target.value);
+      };
+      pickerWrap.appendChild(pickerInput);
+      containerEl.appendChild(pickerWrap);
     }
 
     // Flood-Fill Bucket Algorithm
@@ -1046,7 +1213,7 @@
       ctx.putImageData(imgData, 0, 0);
     }
 
-    // 4. Share / Save Workflow (Works in Discord Activity + Browser!)
+    // Share / Save Workflow
     async function dataUrlToPngBlob(dataUrl) {
       return new Promise((resolve) => {
         const img = new Image();
@@ -1073,7 +1240,6 @@
       statusEl.textContent = "Uploading image & preparing share link...";
       shareOverlay.style.display = "flex";
 
-      // 1. Try copying PNG directly to clipboard so Ctrl+V in Discord chat works immediately
       let copiedImageToClipboard = false;
       try {
         if (navigator.clipboard && window.ClipboardItem) {
@@ -1087,7 +1253,6 @@
         copiedImageToClipboard = false;
       }
 
-      // 2. Upload to Firebase /shared/{shareId} to generate a clean public URL
       const shareId = "art_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
       const shareUrl = `https://rengood.com/RatDraws/?view=${shareId}`;
 
@@ -1111,7 +1276,6 @@
         statusEl.textContent = "Right-click or long-press the preview image to save.";
       }
 
-      // Wire Copy Link button
       document.getElementById("copy-link-btn").onclick = async () => {
         linkInput.select();
         try {
@@ -1123,7 +1287,6 @@
         }
       };
 
-      // Wire Native Discord Share Modal (openShareMomentDialog / shareLink)
       const discordBtn = document.getElementById("discord-share-btn");
       discordBtn.style.display = discordSdk ? "inline-block" : "none";
       discordBtn.onclick = async () => {
@@ -1142,7 +1305,6 @@
         }
       };
 
-      // Also trigger normal file download when running outside Discord
       if (!isEmbeddedInDiscord) {
         try {
           const a = document.createElement("a");
@@ -1234,47 +1396,57 @@
     let avTool = "brush";
     let avDrawing = false;
     let avLast = null;
-    let avHistory = [];
+    let avUndoStack = [];
+    let avRedoStack = [];
+
+    function updateAvPreviewDot() {
+      const dot = document.getElementById("av-size-preview");
+      const d = Math.max(3, Math.min(18, Math.round(avSize * 0.55)));
+      dot.style.width = `${d}px`;
+      dot.style.height = `${d}px`;
+      dot.style.background = avColor;
+    }
 
     function saveAvSnapshot() {
-      avHistory.push(avCtx.getImageData(0, 0, avCanvas.width, avCanvas.height));
-      if (avHistory.length > 30) avHistory.shift();
+      avUndoStack.push(avCtx.getImageData(0, 0, avCanvas.width, avCanvas.height));
+      if (avUndoStack.length > 35) avUndoStack.shift();
+      avRedoStack = [];
     }
     saveAvSnapshot();
 
     function undoAvatar() {
-      if (avHistory.length > 1) {
-        avHistory.pop();
-        avCtx.putImageData(avHistory[avHistory.length - 1], 0, 0);
+      if (avUndoStack.length > 1) {
+        const current = avUndoStack.pop();
+        avRedoStack.push(current);
+        avCtx.putImageData(avUndoStack[avUndoStack.length - 1], 0, 0);
       }
     }
 
-    const avSwatches = document.getElementById("avatar-swatches");
-    COLORS.forEach((c, idx) => {
-      const btn = document.createElement("div");
-      btn.className = "mini-swatch" + (idx === 0 ? " active" : "");
-      btn.style.background = c;
-      btn.onclick = () => {
-        document.querySelectorAll(".mini-swatch").forEach(s => s.classList.remove("active"));
-        btn.classList.add("active");
-        avColor = c;
-      };
-      avSwatches.appendChild(btn);
+    function redoAvatar() {
+      if (avRedoStack.length > 0) {
+        const next = avRedoStack.pop();
+        avUndoStack.push(next);
+        avCtx.putImageData(next, 0, 0);
+      }
+    }
+
+    buildColorBar(document.getElementById("avatar-color-bar"), avColor, (c) => {
+      avColor = c;
+      updateAvPreviewDot();
     });
+    updateAvPreviewDot();
+
+    const avSizeSlider = document.getElementById("av-size-slider");
+    avSizeSlider.oninput = (e) => {
+      avSize = Number(e.target.value);
+      updateAvPreviewDot();
+    };
 
     document.querySelectorAll(".av-tool-btn").forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll(".av-tool-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         avTool = btn.dataset.tool;
-      };
-    });
-
-    document.querySelectorAll(".av-size-btn").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".av-size-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        avSize = Number(btn.dataset.size);
       };
     });
 
@@ -1348,7 +1520,8 @@
       if (avDrawing) { avDrawing = false; saveAvSnapshot(); }
     });
 
-    document.getElementById("avatar-floating-undo").onclick = undoAvatar;
+    document.getElementById("avatar-undo-btn").onclick = undoAvatar;
+    document.getElementById("avatar-redo-btn").onclick = redoAvatar;
 
     document.getElementById("avatar-clear-btn").onclick = () => {
       avCtx.fillStyle = "#ffffff";
@@ -1367,22 +1540,41 @@
       return pfp.toDataURL("image/png");
     }
 
-    // Firebase Refs
-    const playersRef = ref(db, `rooms/${roomId}/players`);
-    const gameRef = ref(db, `rooms/${roomId}/game`);
-    const subsRef = ref(db, `rooms/${roomId}/submissions`);
+    // Dynamic Room Firebase Refs (initialized once user joins a room!)
+    let playersRef = null;
+    let gameRef = null;
+
+    function getSubsRefForGame(gId) {
+      return ref(db, `rooms/${activeRoomId}/games/${gId}/submissions`);
+    }
 
     // 6. Join Flow
     function enterLobby(solo) {
       const rawName = document.getElementById("name-input").value.trim();
       myName = rawName || (solo ? "Solo Player" : "");
-      if (!myName) return;
+      if (!myName) {
+        document.getElementById("name-input").focus();
+        return;
+      }
 
+      const rawCode = roomCodeInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      activeRoomId = rawCode || "MAIN";
       isSoloMode = solo;
       myAvatar = exportDownscaledAvatar();
+
       document.getElementById("join-overlay").style.display = "none";
 
+      const roomPill = document.getElementById("room-pill");
+      roomPill.textContent = `Room: ${activeRoomId}`;
+      roomPill.onclick = () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(activeRoomId).catch(() => {});
+        const orig = roomPill.textContent;
+        roomPill.textContent = "Copied!";
+        setTimeout(() => { roomPill.textContent = orig; }, 1400);
+      };
+
       if (isSoloMode) {
+        roomPill.style.display = "none";
         document.getElementById("mode-pill").style.display = "inline-block";
         playersMap = {
           [myId]: { name: myName, avatar: myAvatar, joinedAt: 1 }
@@ -1391,20 +1583,70 @@
         startSoloTestGame();
       } else {
         document.getElementById("lobby-solo-btn").style.display = "inline-block";
-        const myPlayerRef = ref(db, `rooms/${roomId}/players/${myId}`);
-        set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: Date.now() });
-        onDisconnect(myPlayerRef).remove();
+        attachMultiplayerRoom(activeRoomId);
       }
+    }
+
+    let unsubPlayers = null;
+    let unsubGame = null;
+    let unsubSubs = null;
+    let subscribedGameId = "";
+
+    function attachMultiplayerRoom(roomCode) {
+      if (unsubPlayers) unsubPlayers();
+      if (unsubGame) unsubGame();
+      if (unsubSubs) unsubSubs();
+
+      playersRef = ref(db, `rooms/${roomCode}/players`);
+      gameRef = ref(db, `rooms/${roomCode}/game`);
+
+      const myPlayerRef = ref(db, `rooms/${roomCode}/players/${myId}`);
+      set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: Date.now() });
+      onDisconnect(myPlayerRef).remove();
+
+      unsubPlayers = onValue(playersRef, (snap) => {
+        if (isSoloMode) return;
+        playersMap = snap.val() || {};
+        renderPlayers();
+      });
+
+      unsubGame = onValue(gameRef, (snap) => {
+        if (isSoloMode || !snap.exists()) return;
+        const incoming = snap.val();
+
+        // Whenever a new gameId starts, subscribe cleanly to its isolated submissions node
+        if (incoming.gameId && incoming.gameId !== subscribedGameId) {
+          subscribedGameId = incoming.gameId;
+          submissionsMap = {};
+          hasSubmittedThisRound = false;
+          currentRoundRenderedKey = "";
+          if (unsubSubs) unsubSubs();
+          unsubSubs = onValue(getSubsRefForGame(subscribedGameId), (subSnap) => {
+            if (isSoloMode) return;
+            submissionsMap = subSnap.val() || {};
+            renderPlayers();
+            checkAutoAdvanceRound();
+          });
+        }
+
+        gameState = incoming;
+        syncUiFromGameState();
+      });
     }
 
     document.getElementById("join-btn").onclick = () => enterLobby(false);
     document.getElementById("solo-test-btn").onclick = () => enterLobby(true);
     document.getElementById("name-input").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") enterLobby(false);
+      if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        enterLobby(false);
+      }
     });
 
     document.getElementById("lobby-solo-btn").onclick = () => {
       isSoloMode = true;
+      document.getElementById("room-pill").style.display = "none";
       document.getElementById("mode-pill").style.display = "inline-block";
       document.getElementById("lobby-solo-btn").style.display = "none";
       playersMap = { [myId]: { name: myName, avatar: myAvatar, joinedAt: 1 } };
@@ -1436,28 +1678,16 @@
       });
     }
 
-    onValue(playersRef, (snap) => {
-      if (isSoloMode) return;
-      playersMap = snap.val() || {};
-      renderPlayers();
-    });
-
-    onValue(subsRef, (snap) => {
-      if (isSoloMode) return;
-      submissionsMap = snap.val() || {};
-      renderPlayers();
-      checkAutoAdvanceRound();
-    });
-
     // 8. Start Game & Solo Test Logic
     function startSoloTestGame() {
       clearRevealTimers();
       lastRevealRenderKey = "";
       submissionsMap = {};
-      currentRoundRendered = -1;
+      currentRoundRenderedKey = "";
       hasSubmittedThisRound = false;
       gameState = {
         status: "playing",
+        gameId: "solo_" + Date.now(),
         round: 0,
         totalRounds: 4,
         order: [myId],
@@ -1477,11 +1707,12 @@
         return;
       }
       const order = Object.keys(playersMap).sort((a, b) => (playersMap[a].joinedAt || 0) - (playersMap[b].joinedAt || 0));
-      if (order.length === 0) return;
+      if (order.length === 0 || !gameRef) return;
 
-      remove(subsRef);
+      const newGameId = "g_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
       set(gameRef, {
         status: "playing",
+        gameId: newGameId,
         round: 0,
         totalRounds: order.length,
         order,
@@ -1507,9 +1738,12 @@
       return order[prevIdx];
     }
 
-    function submitRoundEntry(type, content, replayOps = null) {
+    function submitRoundEntry(type, content, replayOps = null, isAutoTimeout = false) {
+      // Guard against accidental residual keypress right as round opens
+      if (!isAutoTimeout && Date.now() - roundOpenedAt < 500) return;
       if (hasSubmittedThisRound) return;
       hasSubmittedThisRound = true;
+
       const bookOwnerId = getTargetBookOwnerId(gameState.round, gameState.order);
       const entry = { authorId: myId, bookOwnerId, type, content };
       if (replayOps && replayOps.length > 0) {
@@ -1521,8 +1755,8 @@
         submissionsMap[gameState.round][myId] = entry;
         renderPlayers();
         advanceToNextRound();
-      } else {
-        set(ref(db, `rooms/${roomId}/submissions/${gameState.round}/${myId}`), entry);
+      } else if (gameState.gameId) {
+        set(ref(db, `rooms/${activeRoomId}/games/${gameState.gameId}/submissions/${gameState.round}/${myId}`), entry);
         renderWaitingScreen();
       }
     }
@@ -1584,7 +1818,7 @@
       if (gameState.status === "lobby") {
         clearRevealTimers();
         lastRevealRenderKey = "";
-        currentRoundRendered = -1;
+        currentRoundRenderedKey = "";
         badge.textContent = "LOBBY";
         startBtn.textContent = "Start";
       } else if (gameState.status === "playing") {
@@ -1594,9 +1828,12 @@
         const isDrawRound = gameState.round % 2 === 1;
         badge.textContent = `Round ${gameState.round + 1}/${gameState.totalRounds} · ${isDrawRound ? "Draw" : "Write"}`;
 
-        if (currentRoundRendered !== gameState.round) {
-          currentRoundRendered = gameState.round;
+        const roundKey = `${gameState.gameId}_${gameState.round}`;
+        if (currentRoundRenderedKey !== roundKey) {
+          currentRoundRenderedKey = roundKey;
+          roundOpenedAt = Date.now();
           hasSubmittedThisRound = Boolean(submissionsMap[gameState.round]?.[myId]);
+
           if (hasSubmittedThisRound) {
             renderWaitingScreen();
           } else if (isDrawRound) {
@@ -1606,18 +1843,12 @@
           }
         }
       } else if (gameState.status === "reveal") {
-        currentRoundRendered = -1;
+        currentRoundRenderedKey = "";
         badge.textContent = "Book Reveal";
         startBtn.textContent = "New Game";
         renderRevealStage();
       }
     }
-
-    onValue(gameRef, (snap) => {
-      if (isSoloMode || !snap.exists()) return;
-      gameState = snap.val();
-      syncUiFromGameState();
-    });
 
     function renderWaitingScreen() {
       document.getElementById("stage").innerHTML = `
@@ -1652,14 +1883,19 @@
 
       const inp = document.getElementById("round-text-input");
       enableInputShortcuts(inp);
-      inp.focus();
+      setTimeout(() => inp.focus(), 50);
 
       const submit = () => {
         const val = inp.value.trim() || "An indescribable masterpiece";
         submitRoundEntry("text", val);
       };
       document.getElementById("submit-text-btn").onclick = submit;
-      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submit();
+        }
+      });
     }
 
     let activeCanvasRef = null;
@@ -1675,27 +1911,44 @@
         <div class="draw-stage">
           <div class="target-prompt-banner">Draw: "${promptText}"</div>
           <div class="canvas-wrap">
-            <button type="button" id="floating-undo-btn" class="floating-undo-btn" title="Undo (Ctrl+Z)">↩</button>
             <canvas id="board" width="800" height="520"></canvas>
           </div>
           <div class="toolbar">
-            <div class="toolbar-row">
-              <div class="colors" id="color-swatches"></div>
-              <label class="custom-color-wrap" title="Pick custom color">
-                <span>Custom</span>
-                <input type="color" id="custom-color-picker" value="#18181b" />
-              </label>
-            </div>
+            <!-- Compact Single Color Bar -->
+            <div id="board-color-bar" class="color-bar"></div>
+
+            <!-- Icon Tools + Smooth Brush Size Slider -->
             <div class="toolbar-row">
               <div class="tools-group">
-                <button type="button" class="secondary tool-btn active" data-tool="brush">Brush</button>
-                <button type="button" class="secondary tool-btn" data-tool="bucket">Fill</button>
-                <button type="button" class="secondary tool-btn" data-tool="eraser">Eraser</button>
+                <button type="button" class="icon-btn tool-btn active" data-tool="brush" title="Brush">
+                  <svg viewBox="0 0 24 24"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
+                </button>
+                <button type="button" class="icon-btn tool-btn" data-tool="bucket" title="Fill">
+                  <svg viewBox="0 0 24 24"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg>
+                </button>
+                <button type="button" class="icon-btn tool-btn" data-tool="eraser" title="Eraser">
+                  <svg viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+                </button>
               </div>
-              <div class="sizes-group" id="size-buttons"></div>
+
+              <div class="size-slider-wrap" title="Brush Size">
+                <span class="slider-dot-sm"></span>
+                <input type="range" id="board-size-slider" class="brush-slider" min="2" max="48" value="6" />
+                <span class="slider-dot-lg"></span>
+                <span class="brush-preview-badge"><span id="board-size-preview" class="brush-preview-dot" style="width:6px; height:6px;"></span></span>
+              </div>
+
               <div class="tools-group">
-                <button type="button" id="clear-btn" class="peach">Clear</button>
-                <button type="button" id="submit-draw-btn" class="mint">Done</button>
+                <button type="button" id="undo-btn" class="icon-btn" title="Undo (Ctrl+Z)">
+                  <svg viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+                </button>
+                <button type="button" id="redo-btn" class="icon-btn" title="Redo (Ctrl+Y)">
+                  <svg viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+                </button>
+                <button type="button" id="clear-btn" class="icon-btn danger" title="Clear Canvas">
+                  <svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                </button>
+                <button type="button" id="submit-draw-btn" class="mint" style="padding: 7px 14px;">Done</button>
               </div>
             </div>
           </div>
@@ -1710,80 +1963,74 @@
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      let brush = { color: "#18181b", size: 5, tool: "brush" };
+      let brush = { color: "#18181b", size: 6, tool: "brush" };
       let drawing = false;
       let last = null;
-      let history = [];
+      let undoStack = [];
+      let redoStack = [];
       let opHistory = [];
 
+      function updateBoardPreviewDot() {
+        const dot = document.getElementById("board-size-preview");
+        if (!dot) return;
+        const d = Math.max(3, Math.min(18, Math.round(brush.size * 0.38)));
+        dot.style.width = `${d}px`;
+        dot.style.height = `${d}px`;
+        dot.style.background = brush.tool === "eraser" ? "#a1a1aa" : brush.color;
+      }
+
       function saveSnapshot() {
-        history.push({
+        undoStack.push({
           img: ctx.getImageData(0, 0, canvas.width, canvas.height),
-          opLen: opHistory.length
+          ops: [...opHistory]
         });
-        if (history.length > 35) history.shift();
+        if (undoStack.length > 35) undoStack.shift();
+        redoStack = [];
       }
       saveSnapshot();
 
       function undoStroke() {
-        if (history.length > 1) {
-          history.pop();
-          const prev = history[history.length - 1];
+        if (undoStack.length > 1) {
+          const current = undoStack.pop();
+          redoStack.push(current);
+          const prev = undoStack[undoStack.length - 1];
           ctx.putImageData(prev.img, 0, 0);
-          opHistory = opHistory.slice(0, prev.opLen);
+          opHistory = [...prev.ops];
+        }
+      }
+
+      function redoStroke() {
+        if (redoStack.length > 0) {
+          const next = redoStack.pop();
+          undoStack.push(next);
+          ctx.putImageData(next.img, 0, 0);
+          opHistory = [...next.ops];
         }
       }
 
       activeReplayRecorder = () => opHistory;
 
-      const swatchWrap = document.getElementById("color-swatches");
-      COLORS.forEach((c, idx) => {
-        const btn = document.createElement("div");
-        btn.className = "swatch" + (idx === 0 ? " active" : "");
-        btn.style.background = c;
-        btn.onclick = () => {
-          document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
-          btn.classList.add("active");
-          brush.color = c;
-          document.getElementById("custom-color-picker").value = c;
-          if (brush.tool === "eraser") {
-            brush.tool = "brush";
-            document.querySelectorAll(".tool-btn").forEach(b => b.classList.toggle("active", b.dataset.tool === "brush"));
-          }
-        };
-        swatchWrap.appendChild(btn);
-      });
-
-      document.getElementById("custom-color-picker").oninput = (e) => {
-        document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
-        brush.color = e.target.value;
+      buildColorBar(document.getElementById("board-color-bar"), brush.color, (c) => {
+        brush.color = c;
         if (brush.tool === "eraser") {
           brush.tool = "brush";
           document.querySelectorAll(".tool-btn").forEach(b => b.classList.toggle("active", b.dataset.tool === "brush"));
         }
-      };
-
-      const sizeWrap = document.getElementById("size-buttons");
-      STROKE_SIZES.forEach((sz) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "secondary size-btn" + (sz === brush.size ? " active" : "");
-        btn.title = `${sz}px`;
-        const dotDiameter = Math.max(3, Math.min(20, Math.round(sz * 0.45)));
-        btn.innerHTML = `<span class="size-dot" style="width:${dotDiameter}px; height:${dotDiameter}px;"></span>`;
-        btn.onclick = () => {
-          document.querySelectorAll(".size-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-          brush.size = sz;
-        };
-        sizeWrap.appendChild(btn);
+        updateBoardPreviewDot();
       });
+      updateBoardPreviewDot();
+
+      document.getElementById("board-size-slider").oninput = (e) => {
+        brush.size = Number(e.target.value);
+        updateBoardPreviewDot();
+      };
 
       document.querySelectorAll(".tool-btn").forEach(btn => {
         btn.onclick = () => {
           document.querySelectorAll(".tool-btn").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           brush.tool = btn.dataset.tool;
+          updateBoardPreviewDot();
         };
       });
 
@@ -1883,15 +2130,21 @@
         if (drawing) { drawing = false; saveSnapshot(); }
       });
 
-      document.getElementById("floating-undo-btn").onclick = undoStroke;
+      document.getElementById("undo-btn").onclick = undoStroke;
+      document.getElementById("redo-btn").onclick = redoStroke;
 
-      const keyUndoHandler = (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && document.getElementById("board")) {
+      const keyHistoryHandler = (e) => {
+        if (!document.getElementById("board")) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
           e.preventDefault();
-          undoStroke();
+          if (e.shiftKey) redoStroke();
+          else undoStroke();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+          e.preventDefault();
+          redoStroke();
         }
       };
-      window.addEventListener("keydown", keyUndoHandler);
+      window.addEventListener("keydown", keyHistoryHandler);
 
       document.getElementById("clear-btn").onclick = () => {
         ctx.fillStyle = "#ffffff";
@@ -1901,7 +2154,7 @@
       };
 
       document.getElementById("submit-draw-btn").onclick = () => {
-        window.removeEventListener("keydown", keyUndoHandler);
+        window.removeEventListener("keydown", keyHistoryHandler);
         const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
         submitRoundEntry("draw", dataUrl, opHistory);
       };
@@ -1988,7 +2241,7 @@
       const visibleCount = Math.min(gameState.revealStepIdx || 1, chain.length);
       const autoMode = gameState.autoReveal !== false;
       const isHost = order[0] === myId;
-      const renderKey = `${bookIdx}_${visibleCount}_${autoMode}`;
+      const renderKey = `${gameState.gameId}_${bookIdx}_${visibleCount}_${autoMode}`;
 
       if (renderKey === lastRevealRenderKey) return;
       lastRevealRenderKey = renderKey;
@@ -2135,10 +2388,10 @@
         const isDrawRound = gameState.round % 2 === 1;
         if (isDrawRound && activeCanvasRef) {
           const ops = activeReplayRecorder ? activeReplayRecorder() : null;
-          submitRoundEntry("draw", activeCanvasRef.toDataURL("image/jpeg", 0.75), ops);
+          submitRoundEntry("draw", activeCanvasRef.toDataURL("image/jpeg", 0.75), ops, true);
         } else {
           const inp = document.getElementById("round-text-input");
-          submitRoundEntry("text", (inp && inp.value.trim()) || "Out of time!");
+          submitRoundEntry("text", (inp && inp.value.trim()) || "Out of time!", null, true);
         }
       }
     }, 500);
