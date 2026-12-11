@@ -3,23 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>RatDraws 📞🐀</title>
+  <title>RatDraws</title>
   <style>
     :root {
-      --bg: #1e1f22;
-      --panel: #2b2d31;
-      --panel-dark: #111214;
-      --accent: #5865f2;
-      --accent-hover: #4752c4;
-      --green: #23a559;
-      --red: #da373c;
-      --amber: #f0b232;
-      --text: #f2f3f5;
-      --muted: #949ba4;
+      --bg: #171822;
+      --surface: #212331;
+      --surface-elevated: #2a2d3f;
+      --surface-deep: #12131b;
+      --border: rgba(216, 180, 254, 0.16);
+      --border-strong: rgba(216, 180, 254, 0.32);
+
+      /* Eye-friendly Pastel Accents */
+      --lavender: #b89cf7;
+      --lavender-hover: #a584f3;
+      --mint: #7ce3b3;
+      --mint-hover: #64d4a0;
+      --peach: #f79cb0;
+      --peach-hover: #f2829b;
+      --butter: #f7d486;
+      --sky: #89cff0;
+
+      --text: #f3f1fa;
+      --text-muted: #a6a3bd;
+      --text-dark: #171822;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     html, body {
-      background: var(--bg);
+      background: radial-gradient(circle at top right, #232136 0%, var(--bg) 65%);
       color: var(--text);
       height: 100dvh;
       width: 100%;
@@ -29,25 +47,51 @@
       overscroll-behavior: none;
     }
 
-    /* Top Bar */
+    /* Top Header */
     header {
-      background: var(--panel-dark);
-      padding: 8px 12px;
+      background: rgba(18, 19, 27, 0.85);
+      backdrop-filter: blur(10px);
+      padding: 10px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid #3f4147;
-      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
       flex-shrink: 0;
     }
-    .brand { font-weight: 800; font-size: 1rem; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-    .round-badge {
-      background: var(--panel);
-      padding: 5px 10px;
-      border-radius: 8px;
-      font-size: 0.85rem;
+    .brand {
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      background: linear-gradient(135deg, var(--lavender), var(--peach));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .mode-pill {
+      display: none;
+      font-size: 0.7rem;
       font-weight: 700;
-      border: 1px solid #4e5058;
+      letter-spacing: 0.04em;
+      background: rgba(247, 212, 134, 0.18);
+      color: var(--butter);
+      border: 1px solid rgba(247, 212, 134, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+      -webkit-text-fill-color: var(--butter);
+    }
+    .round-badge {
+      background: var(--surface-elevated);
+      color: var(--lavender);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      border: 1px solid var(--border);
       text-align: center;
       white-space: nowrap;
       overflow: hidden;
@@ -55,79 +99,116 @@
     }
     .header-actions {
       display: flex;
-      gap: 6px;
+      gap: 8px;
       align-items: center;
       flex-shrink: 0;
     }
     .timer {
-      background: var(--accent);
-      padding: 5px 10px;
-      border-radius: 8px;
+      background: rgba(137, 207, 240, 0.16);
+      color: var(--sky);
+      border: 1px solid rgba(137, 207, 240, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
       font-weight: 700;
-      min-width: 48px;
+      min-width: 54px;
       text-align: center;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
     }
 
-    /* Main Layout */
+    /* Main Grid */
     main {
       flex: 1;
       display: grid;
-      grid-template-columns: 220px 1fr;
-      gap: 8px;
-      padding: 8px;
-      padding-bottom: calc(8px + env(safe-area-inset-bottom));
+      grid-template-columns: 225px 1fr;
+      gap: 10px;
+      padding: 10px;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
       min-height: 0;
     }
 
     .card {
-      background: var(--panel);
-      border-radius: 10px;
+      background: var(--surface);
+      border-radius: 16px;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      border: 1px solid #3f4147;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
       position: relative;
       min-height: 0;
     }
     .card-header {
-      padding: 6px 10px;
-      font-size: 0.75rem;
+      padding: 10px 14px;
+      font-size: 0.74rem;
       text-transform: uppercase;
-      letter-spacing: 1px;
-      color: var(--muted);
-      background: rgba(0,0,0,0.2);
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      background: rgba(18, 19, 27, 0.45);
+      border-bottom: 1px solid var(--border);
       font-weight: 700;
       flex-shrink: 0;
     }
 
     /* Players Sidebar */
-    #player-list { padding: 8px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    #player-list {
+      padding: 8px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
     .player-item {
-      background: var(--bg);
-      padding: 6px 10px;
-      border-radius: 8px;
+      background: var(--surface-elevated);
+      padding: 7px 10px;
+      border-radius: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 0.88rem;
       gap: 8px;
-      border-left: 3px solid transparent;
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
       flex-shrink: 0;
     }
-    .player-item.done { border-left-color: var(--green); background: #1e2e24; }
-    .player-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .player-avatar {
-      width: 32px; height: 32px; border-radius: 50%;
-      background: #ffffff; border: 2px solid #4e5058; object-fit: cover; flex-shrink: 0;
+    .player-item.done {
+      border-color: rgba(124, 227, 179, 0.45);
+      background: rgba(124, 227, 179, 0.1);
     }
-    .player-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .player-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .player-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--lavender);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .player-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+    }
+    .status-dot {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+    }
+    .player-item.done .status-dot {
+      background: rgba(124, 227, 179, 0.2);
+      color: var(--mint);
+    }
 
-    /* Mobile Responsive Layout (< 760px) */
+    /* Mobile Responsive Layout */
     @media (max-width: 760px) {
-      header { padding: 6px 8px; gap: 6px; }
-      .brand-text { display: none; }
-      .round-badge { font-size: 0.78rem; padding: 4px 8px; }
+      header { padding: 7px 10px; gap: 6px; }
+      .round-badge { font-size: 0.78rem; padding: 4px 10px; }
       main {
         grid-template-columns: 1fr;
         grid-template-rows: auto 1fr;
@@ -143,12 +224,7 @@
         padding: 6px;
         gap: 6px;
       }
-      .player-item {
-        padding: 4px 8px;
-        border-left: none;
-        border-bottom: 3px solid transparent;
-      }
-      .player-item.done { border-bottom-color: var(--green); }
+      .player-item { padding: 5px 9px; border-radius: 999px; }
       .player-avatar { width: 26px; height: 26px; }
       .player-name { max-width: 85px; font-size: 0.8rem; }
     }
@@ -160,45 +236,54 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 10px;
-      gap: 10px;
+      padding: 12px;
+      gap: 12px;
       overflow-y: auto;
       min-height: 0;
     }
 
-    /* Prompt Writing Box */
+    /* Prompt Writing Card */
     .prompt-card {
-      background: var(--bg);
-      padding: 18px;
-      border-radius: 12px;
+      background: var(--surface-elevated);
+      padding: 22px;
+      border-radius: 18px;
       width: 100%;
       max-width: 560px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
-      border: 1px solid #4e5058;
+      gap: 14px;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
       text-align: center;
+    }
+    .prompt-card h3 {
+      font-size: 1.15rem;
+      color: var(--lavender);
     }
     .prompt-card img.prev-drawing {
       max-width: 100%;
       max-height: 36dvh;
       background: #fff;
-      border-radius: 10px;
-      border: 2px solid #4e5058;
+      border-radius: 14px;
+      border: 2px solid var(--border-strong);
       object-fit: contain;
     }
     .prompt-input {
       width: 100%;
-      padding: 12px 14px;
-      border-radius: 8px;
-      border: 1px solid #4e5058;
-      background: var(--panel);
-      color: #fff;
-      font-size: 16px; /* Prevents iOS/Android auto-zoom on focus */
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-deep);
+      color: var(--text);
+      font-size: 16px;
       outline: none;
+      transition: border-color 0.2s;
       user-select: text;
       -webkit-user-select: text;
+    }
+    .prompt-input:focus {
+      border-color: var(--lavender);
     }
 
     /* Drawing Stage */
@@ -207,25 +292,27 @@
       height: 100%;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
       min-height: 0;
     }
     .target-prompt-banner {
-      background: var(--panel-dark);
-      padding: 7px 12px;
-      border-radius: 8px;
+      background: var(--surface-elevated);
+      padding: 9px 14px;
+      border-radius: 12px;
       text-align: center;
       font-size: 1rem;
       font-weight: 700;
-      border: 1px solid var(--accent);
+      color: var(--butter);
+      border: 1px solid rgba(247, 212, 134, 0.32);
       flex-shrink: 0;
     }
     .canvas-wrap {
       flex: 1;
       background: #ffffff;
-      border-radius: 8px;
+      border-radius: 14px;
       overflow: hidden;
       position: relative;
+      border: 2px solid var(--border-strong);
       min-height: 140px;
     }
     canvas#board {
@@ -236,40 +323,42 @@
       touch-action: none;
     }
 
-    /* Floating Quick-Tap Undo Arrow inside Canvas (Mobile & Desktop) */
+    /* Floating Quick-Tap Undo Arrow */
     .floating-undo-btn {
       position: absolute;
       top: 10px;
       right: 10px;
       z-index: 15;
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
-      background: rgba(17, 18, 20, 0.85);
-      color: #ffffff;
-      border: 2px solid rgba(255, 255, 255, 0.35);
-      font-size: 1.3rem;
+      background: rgba(23, 24, 34, 0.86);
+      color: var(--lavender);
+      border: 1.5px solid var(--lavender);
+      font-size: 1.25rem;
       font-weight: 800;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 0;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-      backdrop-filter: blur(4px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(6px);
     }
     .floating-undo-btn:active {
       transform: scale(0.92);
-      background: var(--accent);
+      background: var(--lavender);
+      color: var(--text-dark);
     }
 
-    /* Expanded Pro Toolbar */
+    /* Sleek Pastel Toolbar */
     .toolbar {
-      background: var(--panel-dark);
-      padding: 6px 8px;
-      border-radius: 8px;
+      background: var(--surface-deep);
+      padding: 8px 10px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
       flex-shrink: 0;
     }
     .toolbar-row {
@@ -281,83 +370,141 @@
     }
     .colors {
       display: flex;
-      gap: 5px;
+      gap: 6px;
       align-items: center;
       flex-wrap: wrap;
     }
     .swatch {
-      width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.15s ease;
     }
-    .swatch.active { transform: scale(1.18); box-shadow: 0 0 0 2px var(--accent); }
+    .swatch.active {
+      transform: scale(1.22);
+      box-shadow: 0 0 0 2.5px var(--lavender);
+    }
     .custom-color-wrap {
-      display: flex; align-items: center; gap: 4px; background: var(--panel);
-      padding: 2px 6px; border-radius: 6px; border: 1px solid #4e5058; font-size: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface-elevated);
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      cursor: pointer;
     }
     input[type="color"] {
-      width: 22px; height: 22px; border: none; background: none; cursor: pointer; padding: 0;
+      width: 20px;
+      height: 20px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      padding: 0;
     }
-    .tools-group, .sizes-group { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .tools-group, .sizes-group {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
     .tool-btn.active, .size-btn.active {
-      background: var(--accent);
-      box-shadow: 0 0 0 2px #fff;
+      background: var(--lavender);
+      color: var(--text-dark);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
     }
     .size-btn {
-      width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .size-dot {
-      background: #ffffff; border-radius: 50%; display: block;
+      background: currentColor;
+      border-radius: 50%;
+      display: block;
     }
 
     @media (max-width: 760px) {
-      .target-prompt-banner { font-size: 0.9rem; padding: 6px 8px; }
+      .target-prompt-banner { font-size: 0.88rem; padding: 6px 10px; }
       .colors {
         flex-wrap: nowrap;
         overflow-x: auto;
-        max-width: calc(100vw - 75px);
-        padding: 2px 0;
+        max-width: calc(100vw - 95px);
+        padding: 3px 2px;
       }
       .swatch { width: 26px; height: 26px; }
       .size-btn { width: 28px; height: 28px; }
-      .tool-btn { padding: 6px 8px; font-size: 0.8rem; }
+      .tool-btn { padding: 6px 9px; font-size: 0.78rem; }
     }
 
     /* Album Reveal Stage */
     .album-wrap {
       width: 100%;
-      max-width: 660px;
+      max-width: 680px;
       height: 100%;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
       min-height: 0;
     }
     .album-header-bar {
+      background: var(--surface-elevated);
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
       flex-shrink: 0;
+    }
+    .album-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--lavender);
+    }
+    .album-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
     }
     .album-feed {
       flex: 1;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding: 8px;
-      background: var(--bg);
-      border-radius: 10px;
-      border: 1px solid #3f4147;
+      gap: 12px;
+      padding: 12px;
+      background: var(--surface-deep);
+      border-radius: 16px;
+      border: 1px solid var(--border);
       min-height: 0;
     }
     .album-step {
-      background: var(--panel);
-      padding: 10px;
-      border-radius: 10px;
+      background: var(--surface-elevated);
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 10px;
+      animation: fadeSlideUp 0.28s ease-out;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
     }
     .album-step-top {
       display: flex;
@@ -370,53 +517,106 @@
       align-items: center;
       gap: 8px;
       font-size: 0.85rem;
-      color: var(--muted);
-      font-weight: 700;
-    }
-    .album-author img { width: 26px; height: 26px; border-radius: 50%; background: #fff; object-fit: cover; }
-    .album-text { font-size: 1.05rem; font-weight: 700; color: #fff; }
-    .album-img { max-width: 100%; max-height: 260px; object-fit: contain; background: #fff; border-radius: 8px; }
-    .dl-mini-btn {
-      background: #3f4147;
-      font-size: 0.78rem;
-      padding: 5px 10px;
-    }
-    .dl-mini-btn:hover { background: var(--accent); }
-
-    button {
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      padding: 7px 12px;
-      border-radius: 6px;
+      color: var(--text-muted);
       font-weight: 600;
-      cursor: pointer;
     }
-    button:hover { background: var(--accent-hover); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    button.secondary { background: #4e5058; }
-    button.secondary:hover { background: #5c5f68; }
-    button.green { background: var(--green); }
-    button.red { background: var(--red); }
-    button.amber { background: #b88214; }
-    button.amber:hover { background: #9c6d0e; }
+    .album-author img {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #fff;
+      border: 1.5px solid var(--lavender);
+      object-fit: cover;
+    }
+    .album-text {
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--text);
+      padding: 4px 2px;
+    }
+    .album-img, .album-replay-canvas {
+      width: 100%;
+      max-height: 290px;
+      object-fit: contain;
+      background: #ffffff;
+      border-radius: 12px;
+      border: 2px solid var(--border-strong);
+      display: block;
+    }
+    .replay-bar-wrap {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .replay-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--lavender), var(--mint));
+      transition: width 0.08s linear;
+    }
+    .dl-mini-btn {
+      background: rgba(184, 156, 247, 0.16);
+      color: var(--lavender);
+      border: 1px solid rgba(184, 156, 247, 0.35);
+      font-size: 0.76rem;
+      padding: 4px 10px;
+    }
+    .dl-mini-btn:hover {
+      background: var(--lavender);
+      color: var(--text-dark);
+    }
 
-    /* Join Overlay with High-Detail Avatar Canvas */
-    #join-overlay {
+    /* Pastel Buttons */
+    button {
+      background: var(--lavender);
+      color: var(--text-dark);
+      border: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    button:hover { background: var(--lavender-hover); }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.secondary {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #34384e; }
+
+    button.mint { background: var(--mint); color: var(--text-dark); }
+    button.mint:hover { background: var(--mint-hover); }
+
+    button.peach { background: var(--peach); color: var(--text-dark); }
+    button.peach:hover { background: var(--peach-hover); }
+
+    button.butter { background: var(--butter); color: var(--text-dark); }
+    button.butter:hover { background: #ecc46c; }
+
+    /* Join & Share Modal Overlays */
+    .overlay-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.92);
+      background: rgba(15, 16, 24, 0.88);
+      backdrop-filter: blur(8px);
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 50;
-      padding: 10px;
+      padding: 12px;
       overflow-y: auto;
     }
     .modal {
-      background: var(--panel);
-      padding: 16px;
-      border-radius: 14px;
+      background: var(--surface);
+      padding: 20px;
+      border-radius: 22px;
       width: 100%;
       max-width: 460px;
       max-height: 96dvh;
@@ -425,17 +625,50 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
-      border: 1px solid #4e5058;
+      gap: 12px;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+    }
+    .modal h2 {
+      font-size: 1.45rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--lavender), var(--peach));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .share-preview-img {
+      max-width: 100%;
+      max-height: 44dvh;
+      border-radius: 12px;
+      border: 2px solid var(--border-strong);
+      background: #ffffff;
+      object-fit: contain;
+    }
+    .share-link-row {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+    .share-link-input {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-deep);
+      color: var(--sky);
+      font-size: 0.82rem;
+      outline: none;
+      user-select: all;
     }
     .avatar-editor {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
-      background: var(--bg);
-      padding: 10px;
-      border-radius: 12px;
+      gap: 10px;
+      background: var(--surface-deep);
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
       width: 100%;
       position: relative;
     }
@@ -451,9 +684,9 @@
       height: 240px;
       border-radius: 50%;
       overflow: hidden;
-      border: 4px solid var(--accent);
+      border: 3px solid var(--lavender);
       background: #ffffff;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
     canvas#avatar-canvas {
       width: 240px;
@@ -469,9 +702,9 @@
       width: 38px;
       height: 38px;
       border-radius: 50%;
-      background: var(--panel-dark);
-      color: #fff;
-      border: 2px solid #fff;
+      background: var(--surface-elevated);
+      color: var(--lavender);
+      border: 1.5px solid var(--lavender);
       font-size: 1.1rem;
       font-weight: 800;
       display: flex;
@@ -479,16 +712,36 @@
       justify-content: center;
       padding: 0;
       z-index: 5;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
     }
     .avatar-tools { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: center; }
-    .mini-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
-    .mini-swatch.active { transform: scale(1.2); box-shadow: 0 0 0 2px var(--accent); }
+    .mini-swatch {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      cursor: pointer;
+    }
+    .mini-swatch.active {
+      transform: scale(1.2);
+      box-shadow: 0 0 0 2px var(--lavender);
+    }
     .avatar-btn-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: center; }
-    .modal input[type="text"] {
-      width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #4e5058;
-      background: var(--bg); color: #fff; font-size: 16px; text-align: center;
-      outline: none; user-select: text; -webkit-user-select: text;
+    .modal input[type="text"].name-field {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-deep);
+      color: var(--text);
+      font-size: 16px;
+      text-align: center;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .modal input[type="text"].name-field:focus {
+      border-color: var(--lavender);
     }
     .join-actions {
       display: grid;
@@ -504,11 +757,44 @@
 </head>
 <body>
 
+  <!-- Standalone Image Viewer Mode (when opening a shared link ?view=...) -->
+  <div id="viewer-overlay" class="overlay-backdrop" style="display:none; z-index:70;">
+    <div class="modal" style="max-width: 680px;">
+      <h2 id="viewer-title">RatDraws Artwork</h2>
+      <p id="viewer-subtitle" style="color: var(--text-muted); font-size: 0.85rem;">Right-click or long-press the image to save it</p>
+      <img id="viewer-img" class="share-preview-img" src="" alt="Shared artwork" />
+      <div class="join-actions">
+        <button id="viewer-dl-btn" class="mint" style="padding: 10px;">Download File</button>
+        <button id="viewer-play-btn" class="secondary" style="padding: 10px;">Play RatDraws</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share / Save Modal (Works inside Discord Activity Sandbox!) -->
+  <div id="share-overlay" class="overlay-backdrop" style="display:none; z-index:60;">
+    <div class="modal" style="max-width: 520px;">
+      <h2>Share or Save</h2>
+      <p id="share-status-text" style="color: var(--mint); font-size: 0.84rem; font-weight: 600;">Generating share link...</p>
+      <img id="share-preview-img" class="share-preview-img" src="" alt="Preview" />
+      <div class="share-link-row">
+        <input id="share-link-input" class="share-link-input" type="text" readonly value="" />
+        <button id="copy-link-btn" class="mint" style="white-space: nowrap;">Copy Link</button>
+      </div>
+      <div class="join-actions" style="width:100%;">
+        <button id="discord-share-btn" class="lavender" style="padding: 10px;">Share in Discord</button>
+        <button id="close-share-btn" class="secondary" style="padding: 10px;">Close</button>
+      </div>
+      <small style="color: var(--text-muted); font-size: 0.76rem;">
+        Tip: You can also press <strong>Ctrl + V</strong> directly in Discord chat to paste the image, or paste the link above!
+      </small>
+    </div>
+  </div>
+
   <!-- Join Screen -->
-  <div id="join-overlay">
+  <div id="join-overlay" class="overlay-backdrop">
     <div class="modal">
-      <h2>🐀 RatDraws</h2>
-      <p style="color: var(--muted); font-size: 0.82rem;">Draw your profile picture (scales down cleanly to your PFP!)</p>
+      <h2>RatDraws</h2>
+      <p style="color: var(--text-muted); font-size: 0.84rem;">Sketch your profile picture before joining</p>
 
       <div class="avatar-editor">
         <div class="avatar-stage-wrap">
@@ -519,32 +805,35 @@
         </div>
         <div class="avatar-tools" id="avatar-swatches"></div>
         <div class="avatar-btn-row">
-          <button type="button" class="secondary av-tool-btn active" data-tool="brush" style="font-size: 0.75rem; padding: 5px 8px;">🖌️ Brush</button>
-          <button type="button" class="secondary av-tool-btn" data-tool="bucket" style="font-size: 0.75rem; padding: 5px 8px;">🪣 Fill</button>
+          <button type="button" class="secondary av-tool-btn active" data-tool="brush" style="font-size: 0.75rem; padding: 5px 9px;">Brush</button>
+          <button type="button" class="secondary av-tool-btn" data-tool="bucket" style="font-size: 0.75rem; padding: 5px 9px;">Fill</button>
           <button type="button" class="secondary av-size-btn" data-size="2" style="font-size: 0.75rem; padding: 5px 8px;">2px</button>
           <button type="button" class="secondary av-size-btn active" data-size="6" style="font-size: 0.75rem; padding: 5px 8px;">6px</button>
           <button type="button" class="secondary av-size-btn" data-size="14" style="font-size: 0.75rem; padding: 5px 8px;">14px</button>
           <button type="button" class="secondary av-size-btn" data-size="26" style="font-size: 0.75rem; padding: 5px 8px;">26px</button>
-          <button type="button" id="avatar-clear-btn" class="red" style="font-size: 0.75rem; padding: 5px 8px;">Clear</button>
+          <button type="button" id="avatar-clear-btn" class="peach" style="font-size: 0.75rem; padding: 5px 9px;">Clear</button>
         </div>
       </div>
 
-      <input id="name-input" type="text" maxlength="18" placeholder="Your name (e.g. CheeseWizard)" />
+      <input id="name-input" class="name-field" type="text" maxlength="18" placeholder="Display name" />
       <div class="join-actions">
-        <button id="join-btn" class="green" style="padding: 10px;">👥 Join Multiplayer</button>
-        <button id="solo-test-btn" class="amber" style="padding: 10px;">🧪 Solo Test Mode</button>
+        <button id="join-btn" class="mint" style="padding: 11px;">Join Room</button>
+        <button id="solo-test-btn" class="butter" style="padding: 11px;">Solo Test</button>
       </div>
-      <small id="sdk-status" style="color: var(--muted); font-size: 0.75rem;">Connecting to room...</small>
+      <small id="sdk-status" style="color: var(--text-muted); font-size: 0.74rem;">Connecting...</small>
     </div>
   </div>
 
   <!-- Top HUD -->
   <header>
-    <div class="brand">🐀 <span class="brand-text">RatDraws</span> <span id="mode-pill" style="display:none; font-size:0.7rem; background:#b88214; padding:2px 6px; border-radius:4px;">SOLO</span></div>
+    <div class="brand">
+      <span>RatDraws</span>
+      <span id="mode-pill" class="mode-pill">SOLO</span>
+    </div>
     <div id="round-badge" class="round-badge">LOBBY</div>
     <div class="header-actions">
-      <button id="lobby-solo-btn" class="amber" style="display:none; padding: 6px 9px; font-size: 0.82rem;">🧪 Solo</button>
-      <button id="start-game-btn" class="green" style="padding: 6px 10px; font-size: 0.85rem;">Start</button>
+      <button id="lobby-solo-btn" class="butter" style="display:none; padding: 6px 10px; font-size: 0.8rem;">Solo Test</button>
+      <button id="start-game-btn" class="mint" style="padding: 6px 12px; font-size: 0.84rem;">Start</button>
       <div id="timer-display" class="timer">--</div>
     </div>
   </header>
@@ -561,9 +850,9 @@
     <section class="card">
       <div id="stage" class="stage">
         <div class="prompt-card">
-          <h3>Waiting in the Sewer Lobby...</h3>
-          <p style="color: var(--muted); font-size: 0.9rem;">
-            Tap <strong>Start</strong> with friends, or hit <strong>🧪 Solo Test</strong> to test a 4-round chain by yourself!
+          <h3>Waiting in Lobby</h3>
+          <p style="color: var(--text-muted); font-size: 0.9rem;">
+            Press <strong>Start</strong> once everyone joins, or choose <strong>Solo Test</strong> to try a 4-round chain on your own.
           </p>
         </div>
       </div>
@@ -573,8 +862,9 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getDatabase, ref, set, onValue, remove, update, onDisconnect
+      getDatabase, ref, set, get, onValue, remove, update, onDisconnect
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { DiscordSDK } from "https://esm.sh/@discord/embedded-app-sdk@1.9.0";
 
     // 1. Firebase Config
     const firebaseConfig = {
@@ -590,7 +880,53 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    // Keyboard isolation inside Discord iframe (Ctrl+A, Ctrl+Z, etc.)
+    // 2. Initialize Discord Embedded App SDK when inside Discord iframe
+    const params = new URLSearchParams(window.location.search);
+    const isEmbeddedInDiscord = Boolean(params.get("frame_id") || params.get("instance_id"));
+    let discordSdk = null;
+
+    if (isEmbeddedInDiscord) {
+      try {
+        discordSdk = new DiscordSDK("1580998556016320582");
+        discordSdk.ready().catch(() => {});
+      } catch (e) {
+        discordSdk = null;
+      }
+    }
+
+    // 3. Check if opened as a shared image viewer link (?view=...)
+    const sharedViewId = params.get("view");
+    if (sharedViewId) {
+      document.getElementById("join-overlay").style.display = "none";
+      const viewerOverlay = document.getElementById("viewer-overlay");
+      viewerOverlay.style.display = "flex";
+      document.getElementById("viewer-title").textContent = "Loading Shared Artwork...";
+
+      get(ref(db, `shared/${sharedViewId}`)).then((snap) => {
+        if (!snap.exists()) {
+          document.getElementById("viewer-title").textContent = "Artwork Not Found";
+          document.getElementById("viewer-subtitle").textContent = "This shared link may have expired.";
+          return;
+        }
+        const data = snap.val();
+        document.getElementById("viewer-title").textContent = data.title || "RatDraws Artwork";
+        document.getElementById("viewer-img").src = data.image;
+        document.getElementById("viewer-dl-btn").onclick = () => {
+          const a = document.createElement("a");
+          a.href = data.image;
+          a.download = `${(data.title || "ratdraws").replace(/[^a-z0-9_-]/gi, "_").toLowerCase()}.jpg`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        };
+      });
+
+      document.getElementById("viewer-play-btn").onclick = () => {
+        window.location.href = "https://rengood.com/RatDraws/";
+      };
+    }
+
+    // Keyboard isolation inside Discord iframe
     function enableInputShortcuts(el) {
       el.addEventListener("keydown", (e) => {
         if ((e.ctrlKey || e.metaKey) && ["a", "c", "v", "x", "z"].includes(e.key.toLowerCase())) {
@@ -599,32 +935,57 @@
       });
     }
     enableInputShortcuts(document.getElementById("name-input"));
+    enableInputShortcuts(document.getElementById("share-link-input"));
 
-    const params = new URLSearchParams(window.location.search);
     const roomId = params.get("instance_id") || params.get("room") || "public-rat-room";
     document.getElementById("sdk-status").textContent = `Room: ${roomId.slice(0, 14)}`;
 
-    // 16-Color Expanded Palette
+    // 16-Color Palette
     const COLORS = [
-      "#000000", "#52525b", "#a1a1aa", "#ffffff",
-      "#dc2626", "#f97316", "#facc15", "#84cc16",
-      "#16a34a", "#06b6d4", "#2563eb", "#7c3aed",
-      "#db2777", "#fda4af", "#fdba74", "#78350f"
+      "#18181b", "#52525b", "#a1a1aa", "#ffffff",
+      "#e11d48", "#f97316", "#facc15", "#84cc16",
+      "#16a34a", "#06b6d4", "#3b82f6", "#8b5cf6",
+      "#ec4899", "#fda4af", "#fdba74", "#78350f"
     ];
     const STROKE_SIZES = [2, 5, 10, 18, 30, 48];
 
-    const myId = "rat_" + Math.random().toString(36).slice(2, 9);
+    const myId = "p_" + Math.random().toString(36).slice(2, 9);
     let myName = "";
     let myAvatar = "";
     let isSoloMode = false;
 
     let playersMap = {};
-    let gameState = { status: "lobby", round: 0, totalRounds: 0, order: [], endTime: 0, revealBookIdx: 0, revealStepIdx: 1 };
+    let gameState = {
+      status: "lobby",
+      round: 0,
+      totalRounds: 0,
+      order: [],
+      endTime: 0,
+      revealBookIdx: 0,
+      revealStepIdx: 1,
+      autoReveal: true
+    };
     let submissionsMap = {};
     let hasSubmittedThisRound = false;
     let currentRoundRendered = -1;
 
-    // Fast Flood-Fill Bucket Algorithm
+    // Reveal animation & auto-advance tracking
+    let activeReplayAnimId = null;
+    let activeAutoRevealTimer = null;
+    let lastRevealRenderKey = "";
+
+    function clearRevealTimers() {
+      if (activeReplayAnimId) {
+        cancelAnimationFrame(activeReplayAnimId);
+        activeReplayAnimId = null;
+      }
+      if (activeAutoRevealTimer) {
+        clearTimeout(activeAutoRevealTimer);
+        activeAutoRevealTimer = null;
+      }
+    }
+
+    // Flood-Fill Bucket Algorithm
     function hexToRgba(hex) {
       const clean = hex.replace("#", "");
       const num = parseInt(clean, 16);
@@ -685,32 +1046,121 @@
       ctx.putImageData(imgData, 0, 0);
     }
 
-    // Reliable Image Download Helper
-    function triggerImageDownload(dataUrl, filename) {
-      try {
-        const parts = dataUrl.split(",");
-        const mime = parts[0].match(/:(.*?);/)[1];
-        const bstr = atob(parts[1]);
-        let n = bstr.length;
-        const u8arr = new Uint8Array(n);
-        while (n--) u8arr[n] = bstr.charCodeAt(n);
-        const blob = new Blob([u8arr], { type: mime });
-        const blobUrl = URL.createObjectURL(blob);
+    // 4. Share / Save Workflow (Works in Discord Activity + Browser!)
+    async function dataUrlToPngBlob(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement("canvas");
+          c.width = img.width || 800;
+          c.height = img.height || 520;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0);
+          c.toBlob((blob) => resolve(blob), "image/png");
+        };
+        img.src = dataUrl;
+      });
+    }
 
-        const a = document.createElement("a");
-        a.href = blobUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    async function shareOrSaveImage(dataUrl, title) {
+      const shareOverlay = document.getElementById("share-overlay");
+      const statusEl = document.getElementById("share-status-text");
+      const previewImg = document.getElementById("share-preview-img");
+      const linkInput = document.getElementById("share-link-input");
+
+      previewImg.src = dataUrl;
+      linkInput.value = "Generating link...";
+      statusEl.textContent = "Uploading image & preparing share link...";
+      shareOverlay.style.display = "flex";
+
+      // 1. Try copying PNG directly to clipboard so Ctrl+V in Discord chat works immediately
+      let copiedImageToClipboard = false;
+      try {
+        if (navigator.clipboard && window.ClipboardItem) {
+          const pngBlob = await dataUrlToPngBlob(dataUrl);
+          if (pngBlob) {
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
+            copiedImageToClipboard = true;
+          }
+        }
+      } catch (e) {
+        copiedImageToClipboard = false;
+      }
+
+      // 2. Upload to Firebase /shared/{shareId} to generate a clean public URL
+      const shareId = "art_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+      const shareUrl = `https://rengood.com/RatDraws/?view=${shareId}`;
+
+      try {
+        await set(ref(db, `shared/${shareId}`), {
+          title,
+          image: dataUrl,
+          createdAt: Date.now()
+        });
+        linkInput.value = shareUrl;
+
+        if (!copiedImageToClipboard && navigator.clipboard) {
+          await navigator.clipboard.writeText(shareUrl).catch(() => {});
+        }
+
+        statusEl.textContent = copiedImageToClipboard
+          ? "Image copied to clipboard! Press Ctrl+V in Discord chat or copy the link below."
+          : "Share link ready! Copy and paste it into Discord chat.";
       } catch (err) {
-        window.open(dataUrl, "_blank");
+        linkInput.value = "Could not generate link — right-click image above to save";
+        statusEl.textContent = "Right-click or long-press the preview image to save.";
+      }
+
+      // Wire Copy Link button
+      document.getElementById("copy-link-btn").onclick = async () => {
+        linkInput.select();
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          document.getElementById("copy-link-btn").textContent = "Copied!";
+          setTimeout(() => { document.getElementById("copy-link-btn").textContent = "Copy Link"; }, 2000);
+        } catch (e) {
+          document.execCommand("copy");
+        }
+      };
+
+      // Wire Native Discord Share Modal (openShareMomentDialog / shareLink)
+      const discordBtn = document.getElementById("discord-share-btn");
+      discordBtn.style.display = discordSdk ? "inline-block" : "none";
+      discordBtn.onclick = async () => {
+        if (!discordSdk) return;
+        try {
+          await discordSdk.commands.openShareMomentDialog({ mediaUrl: dataUrl });
+        } catch (e1) {
+          try {
+            await discordSdk.commands.shareLink({
+              message: `${title} — ${shareUrl}`,
+              customId: shareId
+            });
+          } catch (e2) {
+            statusEl.textContent = "Copied! Paste the link directly into your Discord channel.";
+          }
+        }
+      };
+
+      // Also trigger normal file download when running outside Discord
+      if (!isEmbeddedInDiscord) {
+        try {
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = `${title.replace(/[^a-z0-9_-]/gi, "_").toLowerCase()}.jpg`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        } catch (e) {}
       }
     }
 
+    document.getElementById("close-share-btn").onclick = () => {
+      document.getElementById("share-overlay").style.display = "none";
+    };
+
     // Stitch Full Book Strip JPEG
-    async function downloadFullBookStrip(bookOwner, chain) {
+    async function shareFullBookStrip(bookOwner, chain) {
       const width = 640;
       const padding = 20;
       let totalHeight = 70;
@@ -734,18 +1184,18 @@
       strip.height = totalHeight;
       const sCtx = strip.getContext("2d");
 
-      sCtx.fillStyle = "#1e1f22";
+      sCtx.fillStyle = "#171822";
       sCtx.fillRect(0, 0, width, totalHeight);
 
-      sCtx.fillStyle = "#f2f3f5";
-      sCtx.font = "bold 24px 'Segoe UI', sans-serif";
-      sCtx.fillText(`🐀 RatDraws — ${bookOwner}'s Chain`, padding, 42);
+      sCtx.fillStyle = "#f3f1fa";
+      sCtx.font = "bold 22px 'Segoe UI', sans-serif";
+      sCtx.fillText(`RatDraws — ${bookOwner}'s Book`, padding, 42);
 
       let y = 70;
       for (let i = 0; i < chain.length; i++) {
         const item = chain[i];
-        const authorName = playersMap[item.authorId]?.name || "Unknown";
-        sCtx.fillStyle = "#949ba4";
+        const authorName = playersMap[item.authorId]?.name || "Player";
+        sCtx.fillStyle = "#a6a3bd";
         sCtx.font = "bold 15px 'Segoe UI', sans-serif";
         sCtx.fillText(`${authorName} ${item.type === "draw" ? "drew:" : "wrote:"}`, padding, y + 18);
         y += 28;
@@ -759,20 +1209,19 @@
           sCtx.drawImage(img, padding, y, drawW, drawH);
           y += drawH + 26;
         } else {
-          sCtx.fillStyle = "#2b2d31";
+          sCtx.fillStyle = "#2a2d3f";
           sCtx.fillRect(padding, y, width - padding * 2, 44);
-          sCtx.fillStyle = "#ffffff";
+          sCtx.fillStyle = "#f3f1fa";
           sCtx.font = "bold 18px 'Segoe UI', sans-serif";
           sCtx.fillText(`"${item.content}"`, padding + 12, y + 28);
           y += 58;
         }
       }
 
-      const safeName = bookOwner.replace(/[^a-z0-9_-]/gi, "_").toLowerCase();
-      triggerImageDownload(strip.toDataURL("image/jpeg", 0.88), `ratdraws-${safeName}-chain.jpg`);
+      await shareOrSaveImage(strip.toDataURL("image/jpeg", 0.84), `RatDraws — ${bookOwner}'s Book`);
     }
 
-    // 2. High-Detail 260x260 Avatar Canvas -> Downscaled cleanly to 96x96 PFP
+    // 5. High-Detail 260x260 Avatar Canvas -> Downscaled to 96x96 PFP
     const avCanvas = document.getElementById("avatar-canvas");
     const avCtx = avCanvas.getContext("2d");
     avCtx.fillStyle = "#ffffff";
@@ -780,7 +1229,7 @@
     avCtx.lineCap = "round";
     avCtx.lineJoin = "round";
 
-    let avColor = "#000000";
+    let avColor = "#18181b";
     let avSize = 6;
     let avTool = "brush";
     let avDrawing = false;
@@ -805,7 +1254,6 @@
       const btn = document.createElement("div");
       btn.className = "mini-swatch" + (idx === 0 ? " active" : "");
       btn.style.background = c;
-      btn.title = c === "#ffffff" ? "White / Eraser" : c;
       btn.onclick = () => {
         document.querySelectorAll(".mini-swatch").forEach(s => s.classList.remove("active"));
         btn.classList.add("active");
@@ -924,10 +1372,10 @@
     const gameRef = ref(db, `rooms/${roomId}/game`);
     const subsRef = ref(db, `rooms/${roomId}/submissions`);
 
-    // 3. Join Flow (Multiplayer vs. Solo Test Mode)
+    // 6. Join Flow
     function enterLobby(solo) {
       const rawName = document.getElementById("name-input").value.trim();
-      myName = rawName || (solo ? "TestRat" : "");
+      myName = rawName || (solo ? "Solo Player" : "");
       if (!myName) return;
 
       isSoloMode = solo;
@@ -963,7 +1411,7 @@
       startSoloTestGame();
     };
 
-    // 4. Render Players Sidebar / Mobile Strip
+    // 7. Render Players Sidebar / Mobile Strip
     function renderPlayers() {
       const list = document.getElementById("player-list");
       const entries = Object.entries(playersMap).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
@@ -976,12 +1424,13 @@
         const isDone = Boolean(roundSubs[id]);
         const div = document.createElement("div");
         div.className = "player-item" + (isDone ? " done" : "");
+        const badgeText = gameState.status === "playing" ? (isDone ? "Ready" : "...") : "In";
         div.innerHTML = `
           <div class="player-left">
             ${p.avatar ? `<img class="player-avatar" src="${p.avatar}" alt="" />` : ""}
             <span class="player-name">${p.name}</span>
           </div>
-          <span>${gameState.status === "playing" ? (isDone ? "✅" : "⏳") : "🐀"}</span>
+          <span class="status-dot">${badgeText}</span>
         `;
         list.appendChild(div);
       });
@@ -1000,8 +1449,10 @@
       checkAutoAdvanceRound();
     });
 
-    // 5. Start Game & Solo Test Logic
+    // 8. Start Game & Solo Test Logic
     function startSoloTestGame() {
+      clearRevealTimers();
+      lastRevealRenderKey = "";
       submissionsMap = {};
       currentRoundRendered = -1;
       hasSubmittedThisRound = false;
@@ -1012,12 +1463,15 @@
         order: [myId],
         endTime: Date.now() + 90000,
         revealBookIdx: 0,
-        revealStepIdx: 1
+        revealStepIdx: 1,
+        autoReveal: true
       };
       syncUiFromGameState();
     }
 
     document.getElementById("start-game-btn").onclick = () => {
+      clearRevealTimers();
+      lastRevealRenderKey = "";
       if (isSoloMode) {
         startSoloTestGame();
         return;
@@ -1033,7 +1487,8 @@
         order,
         endTime: Date.now() + 45000,
         revealBookIdx: 0,
-        revealStepIdx: 1
+        revealStepIdx: 1,
+        autoReveal: true
       });
     };
 
@@ -1052,11 +1507,14 @@
       return order[prevIdx];
     }
 
-    function submitRoundEntry(type, content) {
+    function submitRoundEntry(type, content, replayOps = null) {
       if (hasSubmittedThisRound) return;
       hasSubmittedThisRound = true;
       const bookOwnerId = getTargetBookOwnerId(gameState.round, gameState.order);
       const entry = { authorId: myId, bookOwnerId, type, content };
+      if (replayOps && replayOps.length > 0) {
+        entry.ops = replayOps;
+      }
 
       if (isSoloMode) {
         if (!submissionsMap[gameState.round]) submissionsMap[gameState.round] = {};
@@ -1085,7 +1543,14 @@
       const nextRound = gameState.round + 1;
       if (isSoloMode) {
         if (nextRound >= gameState.totalRounds) {
-          gameState = { ...gameState, status: "reveal", endTime: 0, revealBookIdx: 0, revealStepIdx: 1 };
+          gameState = {
+            ...gameState,
+            status: "reveal",
+            endTime: 0,
+            revealBookIdx: 0,
+            revealStepIdx: 1,
+            autoReveal: true
+          };
         } else {
           gameState = { ...gameState, round: nextRound, endTime: Date.now() + 90000 };
         }
@@ -1098,7 +1563,8 @@
           status: "reveal",
           endTime: 0,
           revealBookIdx: 0,
-          revealStepIdx: 1
+          revealStepIdx: 1,
+          autoReveal: true
         });
       } else {
         const isNextDraw = nextRound % 2 === 1;
@@ -1109,20 +1575,24 @@
       }
     }
 
-    // 6. Render Active Round UI
+    // 9. Render Active Round UI
     function syncUiFromGameState() {
       renderPlayers();
       const badge = document.getElementById("round-badge");
       const startBtn = document.getElementById("start-game-btn");
 
       if (gameState.status === "lobby") {
+        clearRevealTimers();
+        lastRevealRenderKey = "";
         currentRoundRendered = -1;
         badge.textContent = "LOBBY";
         startBtn.textContent = "Start";
       } else if (gameState.status === "playing") {
+        clearRevealTimers();
+        lastRevealRenderKey = "";
         startBtn.textContent = "Restart";
         const isDrawRound = gameState.round % 2 === 1;
-        badge.textContent = `R${gameState.round + 1}/${gameState.totalRounds} • ${isDrawRound ? "DRAW!" : "WRITE!"}`;
+        badge.textContent = `Round ${gameState.round + 1}/${gameState.totalRounds} · ${isDrawRound ? "Draw" : "Write"}`;
 
         if (currentRoundRendered !== gameState.round) {
           currentRoundRendered = gameState.round;
@@ -1137,8 +1607,8 @@
         }
       } else if (gameState.status === "reveal") {
         currentRoundRendered = -1;
-        badge.textContent = "ALBUM 📖";
-        startBtn.textContent = "Replay";
+        badge.textContent = "Book Reveal";
+        startBtn.textContent = "New Game";
         renderRevealStage();
       }
     }
@@ -1152,8 +1622,8 @@
     function renderWaitingScreen() {
       document.getElementById("stage").innerHTML = `
         <div class="prompt-card">
-          <h3>✅ Locked In!</h3>
-          <p style="color: var(--muted);">Waiting for the other rats to finish...</p>
+          <h3>Locked In</h3>
+          <p style="color: var(--text-muted);">Waiting for the remaining players to finish...</p>
         </div>
       `;
     }
@@ -1173,10 +1643,10 @@
 
       stage.innerHTML = `
         <div class="prompt-card">
-          <h3>${isFirstRound ? "✍️ Write a funny prompt!" : "🤔 What is going on here?"}</h3>
+          <h3>${isFirstRound ? "Write a prompt to start" : "Describe this drawing"}</h3>
           ${prevDrawingHtml}
-          <input id="round-text-input" class="prompt-input" type="text" maxlength="80" placeholder="${isFirstRound ? "e.g. A rat riding a skateboard into a volcano" : "Describe what you see..."}" autocomplete="off" />
-          <button id="submit-text-btn" class="green" style="width: 100%; padding: 12px; font-size: 1rem;">Done ✅</button>
+          <input id="round-text-input" class="prompt-input" type="text" maxlength="80" placeholder="${isFirstRound ? "e.g. A space explorer discovering a giant slice of cake" : "What is happening here?"}" autocomplete="off" />
+          <button id="submit-text-btn" class="mint" style="width: 100%; padding: 12px; font-size: 0.96rem;">Submit</button>
         </div>
       `;
 
@@ -1185,7 +1655,7 @@
       inp.focus();
 
       const submit = () => {
-        const val = inp.value.trim() || "A mysterious blob";
+        const val = inp.value.trim() || "An indescribable masterpiece";
         submitRoundEntry("text", val);
       };
       document.getElementById("submit-text-btn").onclick = submit;
@@ -1193,16 +1663,17 @@
     }
 
     let activeCanvasRef = null;
+    let activeReplayRecorder = null;
 
     function renderDrawRound() {
       const stage = document.getElementById("stage");
       const prevAuthorId = getPreviousAuthorId(gameState.round, gameState.order);
       const prevEntry = submissionsMap[gameState.round - 1]?.[prevAuthorId];
-      const promptText = prevEntry?.content || "Draw a chaotic rat!";
+      const promptText = prevEntry?.content || "Draw anything you like!";
 
       stage.innerHTML = `
         <div class="draw-stage">
-          <div class="target-prompt-banner">🎨 Draw: "${promptText}"</div>
+          <div class="target-prompt-banner">Draw: "${promptText}"</div>
           <div class="canvas-wrap">
             <button type="button" id="floating-undo-btn" class="floating-undo-btn" title="Undo (Ctrl+Z)">↩</button>
             <canvas id="board" width="800" height="520"></canvas>
@@ -1211,20 +1682,20 @@
             <div class="toolbar-row">
               <div class="colors" id="color-swatches"></div>
               <label class="custom-color-wrap" title="Pick custom color">
-                <span>🎨</span>
-                <input type="color" id="custom-color-picker" value="#000000" />
+                <span>Custom</span>
+                <input type="color" id="custom-color-picker" value="#18181b" />
               </label>
             </div>
             <div class="toolbar-row">
               <div class="tools-group">
-                <button type="button" class="secondary tool-btn active" data-tool="brush">🖌️ Brush</button>
-                <button type="button" class="secondary tool-btn" data-tool="bucket">🪣 Fill</button>
-                <button type="button" class="secondary tool-btn" data-tool="eraser">🧽 Eraser</button>
+                <button type="button" class="secondary tool-btn active" data-tool="brush">Brush</button>
+                <button type="button" class="secondary tool-btn" data-tool="bucket">Fill</button>
+                <button type="button" class="secondary tool-btn" data-tool="eraser">Eraser</button>
               </div>
               <div class="sizes-group" id="size-buttons"></div>
               <div class="tools-group">
-                <button type="button" id="clear-btn" class="red">Clear</button>
-                <button type="button" id="submit-draw-btn" class="green">Done ✅</button>
+                <button type="button" id="clear-btn" class="peach">Clear</button>
+                <button type="button" id="submit-draw-btn" class="mint">Done</button>
               </div>
             </div>
           </div>
@@ -1239,13 +1710,17 @@
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      let brush = { color: "#000000", size: 5, tool: "brush" };
+      let brush = { color: "#18181b", size: 5, tool: "brush" };
       let drawing = false;
       let last = null;
       let history = [];
+      let opHistory = [];
 
       function saveSnapshot() {
-        history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+        history.push({
+          img: ctx.getImageData(0, 0, canvas.width, canvas.height),
+          opLen: opHistory.length
+        });
         if (history.length > 35) history.shift();
       }
       saveSnapshot();
@@ -1253,11 +1728,14 @@
       function undoStroke() {
         if (history.length > 1) {
           history.pop();
-          ctx.putImageData(history[history.length - 1], 0, 0);
+          const prev = history[history.length - 1];
+          ctx.putImageData(prev.img, 0, 0);
+          opHistory = opHistory.slice(0, prev.opLen);
         }
       }
 
-      // Build 16 Swatches
+      activeReplayRecorder = () => opHistory;
+
       const swatchWrap = document.getElementById("color-swatches");
       COLORS.forEach((c, idx) => {
         const btn = document.createElement("div");
@@ -1285,7 +1763,6 @@
         }
       };
 
-      // Build 6 Stroke Size Buttons
       const sizeWrap = document.getElementById("size-buttons");
       STROKE_SIZES.forEach((sz) => {
         const btn = document.createElement("button");
@@ -1302,7 +1779,6 @@
         sizeWrap.appendChild(btn);
       });
 
-      // Tool Mode Buttons
       document.querySelectorAll(".tool-btn").forEach(btn => {
         btn.onclick = () => {
           document.querySelectorAll(".tool-btn").forEach(b => b.classList.remove("active"));
@@ -1316,8 +1792,8 @@
         const clientX = e.touches ? e.touches[0].clientX : e.clientX;
         const clientY = e.touches ? e.touches[0].clientY : e.clientY;
         return {
-          x: ((clientX - rect.left) / rect.width) * canvas.width,
-          y: ((clientY - rect.top) / rect.height) * canvas.height
+          x: Math.round(((clientX - rect.left) / rect.width) * canvas.width),
+          y: Math.round(((clientY - rect.top) / rect.height) * canvas.height)
         };
       }
 
@@ -1325,30 +1801,43 @@
         return brush.tool === "eraser" ? "#ffffff" : brush.color;
       }
 
+      function recordDot(x, y, c, s) {
+        opHistory.push({ t: "d", x, y, c, s });
+      }
+
+      function recordSeg(x0, y0, x1, y1, c, s) {
+        opHistory.push({ t: "s", x0, y0, x1, y1, c, s });
+      }
+
       canvas.addEventListener("mousedown", (e) => {
         const pos = getCoords(e);
         if (brush.tool === "bucket") {
           floodFillCanvas(ctx, pos.x, pos.y, brush.color);
+          opHistory.push({ t: "f", x: pos.x, y: pos.y, c: brush.color });
           saveSnapshot();
           return;
         }
         drawing = true;
         last = pos;
-        ctx.fillStyle = activeStrokeColor();
+        const col = activeStrokeColor();
+        ctx.fillStyle = col;
         ctx.beginPath();
         ctx.arc(pos.x, pos.y, brush.size / 2, 0, Math.PI * 2);
         ctx.fill();
+        recordDot(pos.x, pos.y, col, brush.size);
       });
 
       canvas.addEventListener("mousemove", (e) => {
         if (!drawing || brush.tool === "bucket") return;
         const pos = getCoords(e);
-        ctx.strokeStyle = activeStrokeColor();
+        const col = activeStrokeColor();
+        ctx.strokeStyle = col;
         ctx.lineWidth = brush.size;
         ctx.beginPath();
         ctx.moveTo(last.x, last.y);
         ctx.lineTo(pos.x, pos.y);
         ctx.stroke();
+        recordSeg(last.x, last.y, pos.x, pos.y, col, brush.size);
         last = pos;
       });
 
@@ -1361,27 +1850,32 @@
         const pos = getCoords(e);
         if (brush.tool === "bucket") {
           floodFillCanvas(ctx, pos.x, pos.y, brush.color);
+          opHistory.push({ t: "f", x: pos.x, y: pos.y, c: brush.color });
           saveSnapshot();
           return;
         }
         drawing = true;
         last = pos;
-        ctx.fillStyle = activeStrokeColor();
+        const col = activeStrokeColor();
+        ctx.fillStyle = col;
         ctx.beginPath();
         ctx.arc(pos.x, pos.y, brush.size / 2, 0, Math.PI * 2);
         ctx.fill();
+        recordDot(pos.x, pos.y, col, brush.size);
       }, { passive: false });
 
       canvas.addEventListener("touchmove", (e) => {
         if (!drawing || brush.tool === "bucket") return;
         e.preventDefault();
         const pos = getCoords(e);
-        ctx.strokeStyle = activeStrokeColor();
+        const col = activeStrokeColor();
+        ctx.strokeStyle = col;
         ctx.lineWidth = brush.size;
         ctx.beginPath();
         ctx.moveTo(last.x, last.y);
         ctx.lineTo(pos.x, pos.y);
         ctx.stroke();
+        recordSeg(last.x, last.y, pos.x, pos.y, col, brush.size);
         last = pos;
       }, { passive: false });
 
@@ -1402,20 +1896,84 @@
       document.getElementById("clear-btn").onclick = () => {
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+        opHistory.push({ t: "c" });
         saveSnapshot();
       };
 
       document.getElementById("submit-draw-btn").onclick = () => {
         window.removeEventListener("keydown", keyUndoHandler);
         const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
-        submitRoundEntry("draw", dataUrl);
+        submitRoundEntry("draw", dataUrl, opHistory);
       };
     }
 
-    // 7. Album Reveal Stage
+    // 10. Animated Stroke-by-Stroke Playback for Album Reveal
+    function playDrawingAnimation(canvasEl, progressBarEl, ops, fallbackImgUrl, onComplete) {
+      const ctx = canvasEl.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (!ops || ops.length === 0) {
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, 0, 0, canvasEl.width, canvasEl.height);
+          if (progressBarEl) progressBarEl.style.width = "100%";
+          if (onComplete) onComplete();
+        };
+        img.src = fallbackImgUrl;
+        return;
+      }
+
+      let idx = 0;
+      const total = ops.length;
+      const opsPerFrame = Math.max(1, Math.ceil(total / 150));
+
+      function step() {
+        const end = Math.min(idx + opsPerFrame, total);
+        while (idx < end) {
+          const op = ops[idx++];
+          if (op.t === "d") {
+            ctx.fillStyle = op.c;
+            ctx.beginPath();
+            ctx.arc(op.x, op.y, op.s / 2, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (op.t === "s") {
+            ctx.strokeStyle = op.c;
+            ctx.lineWidth = op.s;
+            ctx.beginPath();
+            ctx.moveTo(op.x0, op.y0);
+            ctx.lineTo(op.x1, op.y1);
+            ctx.stroke();
+          } else if (op.t === "f") {
+            floodFillCanvas(ctx, op.x, op.y, op.c);
+          } else if (op.t === "c") {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+          }
+        }
+
+        if (progressBarEl) {
+          progressBarEl.style.width = `${Math.round((idx / total) * 100)}%`;
+        }
+
+        if (idx < total) {
+          activeReplayAnimId = requestAnimationFrame(step);
+        } else {
+          activeReplayAnimId = null;
+          if (onComplete) onComplete();
+        }
+      }
+
+      activeReplayAnimId = requestAnimationFrame(step);
+    }
+
+    // 11. Album Reveal Stage
     function renderRevealStage() {
-      const stage = document.getElementById("stage");
       const order = gameState.order || [];
+      if (order.length === 0) return;
+
       const bookIdx = Math.min(gameState.revealBookIdx || 0, order.length - 1);
       const bookOwnerId = order[bookIdx];
       const bookOwner = playersMap[bookOwnerId]?.name || "Player";
@@ -1428,24 +1986,42 @@
       }
 
       const visibleCount = Math.min(gameState.revealStepIdx || 1, chain.length);
+      const autoMode = gameState.autoReveal !== false;
       const isHost = order[0] === myId;
+      const renderKey = `${bookIdx}_${visibleCount}_${autoMode}`;
+
+      if (renderKey === lastRevealRenderKey) return;
+      lastRevealRenderKey = renderKey;
+      clearRevealTimers();
+
+      const stage = document.getElementById("stage");
+      const latestIdx = visibleCount - 1;
+      const latestItem = chain[latestIdx];
+      const isAtEndOfAllBooks = visibleCount >= chain.length && bookIdx + 1 >= order.length;
 
       let stepsHtml = "";
       for (let i = 0; i < visibleCount; i++) {
         const item = chain[i];
-        const author = playersMap[item.authorId] || { name: "Unknown", avatar: "" };
+        const author = playersMap[item.authorId] || { name: "Player", avatar: "" };
+        const isLatestDraw = i === latestIdx && item.type === "draw";
+
         stepsHtml += `
           <div class="album-step">
             <div class="album-step-top">
               <div class="album-author">
                 ${author.avatar ? `<img src="${author.avatar}" alt="" />` : ""}
-                <span>${author.name} ${item.type === "draw" ? "drew:" : "wrote:"}</span>
+                <span>${author.name} ${item.type === "draw" ? "drew" : "wrote"}</span>
               </div>
-              ${item.type === "draw" ? `<button type="button" class="dl-mini-btn" data-step-idx="${i}">💾 Save</button>` : ""}
+              ${item.type === "draw" ? `<button type="button" class="dl-mini-btn" data-step-idx="${i}">Share / Save</button>` : ""}
             </div>
-            ${item.type === "draw"
-              ? `<img class="album-img" src="${item.content}" alt="Drawing" />`
-              : `<div class="album-text">"${item.content}"</div>`}
+            ${
+              item.type === "draw"
+                ? (isLatestDraw
+                    ? `<canvas id="active-replay-canvas" class="album-replay-canvas" width="800" height="520"></canvas>
+                       <div class="replay-bar-wrap"><div id="replay-bar-fill" class="replay-bar-fill"></div></div>`
+                    : `<img class="album-img" src="${item.content}" alt="Drawing" />`)
+                : `<div class="album-text">"${item.content}"</div>`
+            }
           </div>
         `;
       }
@@ -1453,12 +2029,15 @@
       stage.innerHTML = `
         <div class="album-wrap">
           <div class="album-header-bar">
-            <h4 style="font-size:0.98rem;">📖 ${bookOwner}'s Book (${bookIdx + 1}/${order.length})</h4>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <button type="button" id="download-chain-btn" class="secondary" style="font-size:0.8rem; padding:6px 10px;">📸 Strip</button>
-              ${isHost
-                ? `<button id="reveal-next-btn" class="green" style="font-size:0.82rem; padding:6px 10px;">${visibleCount < chain.length ? "Next Step" : (bookIdx + 1 < order.length ? "Next Book ➡️" : "Finish 🎉")}</button>`
-                : `<small style="color:var(--muted);">Host controls</small>`}
+            <div class="album-title">${bookOwner}'s Book (${bookIdx + 1} of ${order.length})</div>
+            <div class="album-controls">
+              <button type="button" id="download-chain-btn" class="secondary" style="font-size:0.78rem; padding:6px 10px;">Share Full Strip</button>
+              ${
+                isHost
+                  ? `<button type="button" id="toggle-auto-btn" class="${autoMode ? "butter" : "secondary"}" style="font-size:0.78rem; padding:6px 10px;">${autoMode ? "Auto: On" : "Auto: Off"}</button>
+                     <button type="button" id="reveal-next-btn" class="mint" style="font-size:0.8rem; padding:6px 12px;">${visibleCount < chain.length ? "Next" : (bookIdx + 1 < order.length ? "Next Book" : "Finish")}</button>`
+                  : `<span style="color:var(--text-muted); font-size:0.78rem;">${autoMode ? "Auto-playing..." : "Host controls"}</span>`
+              }
             </div>
           </div>
           <div class="album-feed" id="album-feed">${stepsHtml}</div>
@@ -1473,44 +2052,76 @@
           const idx = Number(btn.dataset.stepIdx);
           const item = chain[idx];
           if (!item) return;
-          const artist = (playersMap[item.authorId]?.name || "rat").replace(/[^a-z0-9_-]/gi, "_").toLowerCase();
-          triggerImageDownload(item.content, `ratdraws-${artist}-round${idx + 1}.jpg`);
+          const artist = playersMap[item.authorId]?.name || "Player";
+          shareOrSaveImage(item.content, `${artist}'s Drawing (Step ${idx + 1})`);
         };
       });
 
       document.getElementById("download-chain-btn").onclick = () => {
-        downloadFullBookStrip(bookOwner, chain.slice(0, visibleCount));
+        shareFullBookStrip(bookOwner, chain.slice(0, visibleCount));
       };
 
-      if (isHost) {
-        document.getElementById("reveal-next-btn").onclick = () => {
-          if (visibleCount < chain.length) {
-            if (isSoloMode) {
-              gameState.revealStepIdx = visibleCount + 1;
-              renderRevealStage();
-            } else {
-              update(gameRef, { revealStepIdx: visibleCount + 1 });
-            }
-          } else if (bookIdx + 1 < order.length) {
-            if (isSoloMode) {
-              gameState.revealBookIdx = bookIdx + 1;
-              gameState.revealStepIdx = 1;
-              renderRevealStage();
-            } else {
-              update(gameRef, { revealBookIdx: bookIdx + 1, revealStepIdx: 1 });
-            }
+      function stepForwardReveal() {
+        if (visibleCount < chain.length) {
+          if (isSoloMode) {
+            gameState.revealStepIdx = visibleCount + 1;
+            renderRevealStage();
           } else {
-            if (isSoloMode) {
-              startSoloTestGame();
-            } else {
-              update(gameRef, { status: "lobby", round: 0 });
-            }
+            update(gameRef, { revealStepIdx: visibleCount + 1 });
+          }
+        } else if (bookIdx + 1 < order.length) {
+          if (isSoloMode) {
+            gameState.revealBookIdx = bookIdx + 1;
+            gameState.revealStepIdx = 1;
+            renderRevealStage();
+          } else {
+            update(gameRef, { revealBookIdx: bookIdx + 1, revealStepIdx: 1 });
+          }
+        } else {
+          if (isSoloMode) {
+            startSoloTestGame();
+          } else {
+            update(gameRef, { status: "lobby", round: 0 });
+          }
+        }
+      }
+
+      if (isHost) {
+        document.getElementById("toggle-auto-btn").onclick = () => {
+          const nextAuto = !autoMode;
+          if (isSoloMode) {
+            gameState.autoReveal = nextAuto;
+            renderRevealStage();
+          } else {
+            update(gameRef, { autoReveal: nextAuto });
           }
         };
+
+        document.getElementById("reveal-next-btn").onclick = () => {
+          clearRevealTimers();
+          stepForwardReveal();
+        };
+      }
+
+      function scheduleAutoNext(holdMs) {
+        if (!isHost || !autoMode || isAtEndOfAllBooks) return;
+        activeAutoRevealTimer = setTimeout(() => {
+          stepForwardReveal();
+        }, holdMs);
+      }
+
+      if (latestItem && latestItem.type === "draw") {
+        const replayCanvas = document.getElementById("active-replay-canvas");
+        const replayBar = document.getElementById("replay-bar-fill");
+        playDrawingAnimation(replayCanvas, replayBar, latestItem.ops, latestItem.content, () => {
+          scheduleAutoNext(4200);
+        });
+      } else {
+        scheduleAutoNext(3200);
       }
     }
 
-    // 8. Timer & Auto-Submit on Timeout
+    // 12. Timer & Auto-Submit on Timeout
     setInterval(() => {
       const timerEl = document.getElementById("timer-display");
       if (gameState.status !== "playing") {
@@ -1523,7 +2134,8 @@
       if (left === 0 && !hasSubmittedThisRound) {
         const isDrawRound = gameState.round % 2 === 1;
         if (isDrawRound && activeCanvasRef) {
-          submitRoundEntry("draw", activeCanvasRef.toDataURL("image/jpeg", 0.75));
+          const ops = activeReplayRecorder ? activeReplayRecorder() : null;
+          submitRoundEntry("draw", activeCanvasRef.toDataURL("image/jpeg", 0.75), ops);
         } else {
           const inp = document.getElementById("round-text-input");
           submitRoundEntry("text", (inp && inp.value.trim()) || "Out of time!");
