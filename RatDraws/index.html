@@ -985,9 +985,27 @@
     import {
       getDatabase, ref, set, get, onValue, remove, update, onDisconnect
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-    import { DiscordSDK } from "https://esm.sh/@discord/embedded-app-sdk@1.9.0";
+    import { DiscordSDK, patchUrlMappings } from "https://esm.sh/@discord/embedded-app-sdk@1.9.0";
 
-    // 1. Firebase Config
+    // 1. Patch Discord Activity URL Mappings BEFORE initializing Firebase
+    const params = new URLSearchParams(window.location.search);
+    const isEmbeddedInDiscord = Boolean(params.get("frame_id") || params.get("instance_id"));
+    let discordSdk = null;
+
+    if (isEmbeddedInDiscord) {
+      try {
+        patchUrlMappings([
+          { prefix: "/firebase-db", target: "ratdraws-1edca-default-rtdb.firebaseio.com" },
+          { prefix: "/firebase-ws", target: "*.firebaseio.com" }
+        ]);
+        discordSdk = new DiscordSDK("1580998556016320582");
+        discordSdk.ready().catch(() => {});
+      } catch (e) {
+        discordSdk = null;
+      }
+    }
+
+    // 2. Firebase Config
     const firebaseConfig = {
       apiKey: "AIzaSyCw5yt7TFIn5m_ZZPuR4la-LBD4SFJEGXU",
       authDomain: "ratdraws-1edca.firebaseapp.com",
@@ -1000,20 +1018,6 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
-
-    // 2. Initialize Discord Embedded App SDK when inside Discord iframe
-    const params = new URLSearchParams(window.location.search);
-    const isEmbeddedInDiscord = Boolean(params.get("frame_id") || params.get("instance_id"));
-    let discordSdk = null;
-
-    if (isEmbeddedInDiscord) {
-      try {
-        discordSdk = new DiscordSDK("1580998556016320582");
-        discordSdk.ready().catch(() => {});
-      } catch (e) {
-        discordSdk = null;
-      }
-    }
 
     // 3. Check if opened as a shared image viewer link (?view=...)
     const sharedViewId = params.get("view");
@@ -1059,7 +1063,7 @@
     enableInputShortcuts(document.getElementById("room-code-input"));
     enableInputShortcuts(document.getElementById("share-link-input"));
 
-    // Room Code Setup (supports multiple independent rooms!)
+    // Room Code Setup (supports multiple independent rooms across Discord + Browsers)
     function randomRoomCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       let code = "";
@@ -1540,7 +1544,7 @@
       return pfp.toDataURL("image/png");
     }
 
-    // Dynamic Room Firebase Refs (initialized once user joins a room!)
+    // Dynamic Room Firebase Refs
     let playersRef = null;
     let gameRef = null;
 
@@ -1614,7 +1618,6 @@
         if (isSoloMode || !snap.exists()) return;
         const incoming = snap.val();
 
-        // Whenever a new gameId starts, subscribe cleanly to its isolated submissions node
         if (incoming.gameId && incoming.gameId !== subscribedGameId) {
           subscribedGameId = incoming.gameId;
           submissionsMap = {};
@@ -1739,7 +1742,6 @@
     }
 
     function submitRoundEntry(type, content, replayOps = null, isAutoTimeout = false) {
-      // Guard against accidental residual keypress right as round opens
       if (!isAutoTimeout && Date.now() - roundOpenedAt < 500) return;
       if (hasSubmittedThisRound) return;
       hasSubmittedThisRound = true;
