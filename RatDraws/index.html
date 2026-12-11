@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>RatDraws 🐀🎨</title>
+  <title>RatDraws 📞🐀</title>
   <style>
     :root {
       --bg: #1e1f22;
@@ -12,6 +12,7 @@
       --accent: #5865f2;
       --accent-hover: #4752c4;
       --green: #23a559;
+      --red: #da373c;
       --text: #f2f3f5;
       --muted: #949ba4;
     }
@@ -36,14 +37,12 @@
       gap: 12px;
     }
     .brand { font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
-    .word-box {
+    .round-badge {
       background: var(--panel);
-      padding: 6px 18px;
+      padding: 6px 16px;
       border-radius: 8px;
-      font-size: 1.2rem;
+      font-size: 0.95rem;
       font-weight: 700;
-      letter-spacing: 3px;
-      text-align: center;
       border: 1px solid #4e5058;
     }
     .timer {
@@ -59,13 +58,13 @@
     main {
       flex: 1;
       display: grid;
-      grid-template-columns: 200px 1fr 260px;
+      grid-template-columns: 230px 1fr;
       gap: 10px;
       padding: 10px;
       min-height: 0;
     }
-    @media (max-width: 820px) {
-      main { grid-template-columns: 1fr; grid-template-rows: auto 1fr 180px; }
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
     }
 
     .card {
@@ -75,6 +74,7 @@
       flex-direction: column;
       overflow: hidden;
       border: 1px solid #3f4147;
+      position: relative;
     }
     .card-header {
       padding: 8px 12px;
@@ -86,29 +86,101 @@
       font-weight: 700;
     }
 
-    /* Players List */
+    /* Players Sidebar */
     #player-list { padding: 8px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 6px; }
     .player-item {
       background: var(--bg);
-      padding: 8px 10px;
-      border-radius: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 0.9rem;
+      gap: 8px;
+      border-left: 3px solid transparent;
     }
-    .player-item.drawing { border-left: 3px solid var(--green); }
+    .player-item.done { border-left-color: var(--green); background: #1e2e24; }
+    .player-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .player-avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: #ffffff; border: 2px solid #4e5058; object-fit: cover; flex-shrink: 0;
+    }
+    .player-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 
-    /* Center Canvas Area */
-    .canvas-wrap {
+    /* Center Stage */
+    .stage {
       flex: 1;
       display: flex;
       flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 14px;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    /* Prompt Writing Box */
+    .prompt-card {
+      background: var(--bg);
+      padding: 24px;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      border: 1px solid #4e5058;
+      text-align: center;
+    }
+    .prompt-card img.prev-drawing {
+      max-width: 100%;
+      max-height: 300px;
+      background: #fff;
+      border-radius: 10px;
+      border: 2px solid #4e5058;
+    }
+    .prompt-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid #4e5058;
+      background: var(--panel);
+      color: #fff;
+      font-size: 1.05rem;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Drawing Stage */
+    .draw-stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+    .target-prompt-banner {
+      background: var(--panel-dark);
+      padding: 10px 16px;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 1.15rem;
+      font-weight: 700;
+      border: 1px solid var(--accent);
+    }
+    .canvas-wrap {
+      flex: 1;
       background: #ffffff;
+      border-radius: 8px;
+      overflow: hidden;
       position: relative;
       min-height: 0;
     }
-    canvas {
+    canvas#board {
       width: 100%;
       height: 100%;
       display: block;
@@ -118,73 +190,109 @@
     .toolbar {
       background: var(--panel-dark);
       padding: 8px 12px;
+      border-radius: 8px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
     }
-    .colors, .sizes { display: flex; gap: 6px; align-items: center; }
+    .colors, .sizes { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .swatch {
       width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; cursor: pointer;
     }
     .swatch.active { transform: scale(1.2); box-shadow: 0 0 0 2px var(--accent); }
+
+    /* Album Reveal Stage */
+    .album-wrap {
+      width: 100%;
+      max-width: 640px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .album-feed {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 8px;
+      background: var(--bg);
+      border-radius: 10px;
+      border: 1px solid #3f4147;
+    }
+    .album-step {
+      background: var(--panel);
+      padding: 12px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .album-author {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .album-author img { width: 24px; height: 24px; border-radius: 50%; background: #fff; }
+    .album-text { font-size: 1.15rem; font-weight: 700; color: #fff; }
+    .album-img { max-width: 100%; max-height: 280px; object-fit: contain; background: #fff; border-radius: 8px; }
+
     button {
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 6px 12px;
+      padding: 8px 14px;
       border-radius: 6px;
       font-weight: 600;
       cursor: pointer;
     }
     button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
     button.secondary { background: #4e5058; }
+    button.secondary:hover { background: #5c5f68; }
     button.green { background: var(--green); }
-
-    /* Chat & Guessing */
-    #chat-log {
-      flex: 1;
-      padding: 8px 10px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 0.88rem;
-    }
-    .msg { word-break: break-word; line-height: 1.3; }
-    .msg.system { color: #f0b232; font-weight: 600; }
-    .msg.correct { color: var(--green); font-weight: 700; }
-    .chat-form { display: flex; padding: 8px; gap: 6px; background: var(--panel-dark); }
-    .chat-form input {
-      flex: 1;
-      background: var(--bg);
-      border: 1px solid #3f4147;
-      color: var(--text);
-      padding: 8px 10px;
-      border-radius: 6px;
-      outline: none;
-    }
+    button.red { background: var(--red); }
 
     /* Join Overlay */
     #join-overlay {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.88);
       display: flex; align-items: center; justify-content: center; z-index: 50;
+      padding: 12px;
     }
     .modal {
       background: var(--panel);
-      padding: 24px;
-      border-radius: 12px;
-      width: 90%;
-      max-width: 360px;
+      padding: 22px;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 380px;
       text-align: center;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid #4e5058;
     }
+    .avatar-editor {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      background: var(--bg); padding: 12px; border-radius: 10px; width: 100%;
+    }
+    canvas#avatar-canvas {
+      background: #ffffff; border-radius: 50%; border: 3px solid var(--accent);
+      cursor: crosshair; touch-action: none;
+    }
+    .avatar-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    .mini-swatch { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+    .mini-swatch.active { transform: scale(1.2); box-shadow: 0 0 0 2px var(--accent); }
     .modal input {
-      padding: 10px; border-radius: 6px; border: 1px solid #4e5058;
+      width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #4e5058;
       background: var(--bg); color: #fff; font-size: 1rem; text-align: center;
+      outline: none; user-select: text; -webkit-user-select: text;
     }
   </style>
 </head>
@@ -194,9 +302,16 @@
   <div id="join-overlay">
     <div class="modal">
       <h2>🐀 RatDraws</h2>
-      <p style="color: var(--muted); font-size: 0.9rem;">Enter your rat name to join the room</p>
-      <input id="name-input" type="text" maxlength="18" placeholder="e.g. CheeseWizard" />
-      <button id="join-btn" class="green">Join Game</button>
+      <p style="color: var(--muted); font-size: 0.88rem;">Draw your rat avatar & pick a name</p>
+
+      <div class="avatar-editor">
+        <canvas id="avatar-canvas" width="120" height="120"></canvas>
+        <div class="avatar-tools" id="avatar-swatches"></div>
+        <button type="button" id="avatar-clear-btn" class="secondary" style="font-size: 0.78rem; padding: 4px 10px;">Clear Avatar</button>
+      </div>
+
+      <input id="name-input" type="text" maxlength="18" placeholder="Your name (e.g. CheeseWizard)" />
+      <button id="join-btn" class="green" style="width: 100%; padding: 10px;">Join Lobby</button>
       <small id="sdk-status" style="color: var(--muted); font-size: 0.75rem;">Connecting to room...</small>
     </div>
   </div>
@@ -204,52 +319,38 @@
   <!-- Top HUD -->
   <header>
     <div class="brand">🐀 RatDraws</div>
-    <div id="word-display" class="word-box">WAITING FOR PLAYERS</div>
+    <div id="round-badge" class="round-badge">LOBBY</div>
     <div style="display:flex; gap:8px; align-items:center;">
-      <button id="start-round-btn" class="green">Start Round</button>
-      <div id="timer-display" class="timer">60s</div>
+      <button id="start-game-btn" class="green">Start Game</button>
+      <div id="timer-display" class="timer">--</div>
     </div>
   </header>
 
-  <!-- Main 3-Column Game -->
+  <!-- Main Game -->
   <main>
     <!-- Left: Players -->
     <section class="card">
-      <div class="card-header">Players</div>
+      <div class="card-header">Players (<span id="player-count">0</span>)</div>
       <div id="player-list"></div>
     </section>
 
-    <!-- Center: Drawing Canvas -->
+    <!-- Center: Dynamic Stage -->
     <section class="card">
-      <div class="canvas-wrap">
-        <canvas id="board" width="800" height="550"></canvas>
-      </div>
-      <div class="toolbar" id="toolbar">
-        <div class="colors" id="color-swatches"></div>
-        <div class="sizes">
-          <button class="secondary size-btn" data-size="3">S</button>
-          <button class="secondary size-btn" data-size="8">M</button>
-          <button class="secondary size-btn" data-size="18">L</button>
-          <button id="clear-btn" class="secondary">Clear</button>
+      <div id="stage" class="stage">
+        <div class="prompt-card">
+          <h3>Waiting in the Sewer Lobby...</h3>
+          <p style="color: var(--muted); font-size: 0.92rem;">
+            Once everyone joins, click <strong>Start Game</strong>! Everyone writes a prompt, then passes drawings & descriptions around the circle.
+          </p>
         </div>
       </div>
-    </section>
-
-    <!-- Right: Guesses -->
-    <section class="card">
-      <div class="card-header">Guesses & Chat</div>
-      <div id="chat-log"></div>
-      <form class="chat-form" id="chat-form">
-        <input id="guess-input" type="text" placeholder="Type your guess..." autocomplete="off" />
-        <button type="submit">Send</button>
-      </form>
     </section>
   </main>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getDatabase, ref, set, push, onValue, onChildAdded, remove, update, onDisconnect
+      getDatabase, ref, set, onValue, remove, update, onDisconnect
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     // 1. Firebase Config
@@ -266,243 +367,518 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    // 2. Detect Discord Activity Room ID (or fallback to URL ?room= for browser testing)
+    // Fix Ctrl+A / keyboard isolation inside Discord iframe
+    function enableInputShortcuts(el) {
+      el.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && ["a", "c", "v", "x", "z"].includes(e.key.toLowerCase())) {
+          e.stopPropagation();
+        }
+      });
+    }
+    enableInputShortcuts(document.getElementById("name-input"));
+
+    // Detect Discord Room ID
     const params = new URLSearchParams(window.location.search);
     const roomId = params.get("instance_id") || params.get("room") || "public-rat-room";
     document.getElementById("sdk-status").textContent = `Room: ${roomId.slice(0, 14)}`;
 
-    // 3. Game State
-    const WORDS = [
-      "SEWER RAT", "CHEESE WHEEL", "PIZZA SLICE", "T-REX", "RUBBER DUCK",
-      "RACCOON", "SKATEBOARD", "LIGHTNING", "VOLCANO", "ASTRONAUT",
-      "SUBMARINE", "CACTUS", "VAMPIRE", "HAMBURGER", "SPACESHIP",
-      "GHOST", "NINJA", "DRAGON", "BANANA PEEL", "ROLLERCOASTER"
-    ];
-
     const COLORS = ["#000000", "#ffffff", "#ef4444", "#f97316", "#eab308", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#78350f"];
-    let myId = "rat_" + Math.random().toString(36).slice(2, 9);
+    const myId = "rat_" + Math.random().toString(36).slice(2, 9);
     let myName = "";
-    let currentBrush = { color: "#000000", size: 6 };
-    let isDrawing = false;
-    let lastPos = null;
-    let roomState = { drawerId: null, word: "", endTime: 0, status: "lobby" };
+    let myAvatar = "";
     let playersMap = {};
-    let hasGuessedCorrectly = false;
+    let gameState = { status: "lobby", round: 0, totalRounds: 0, order: [], endTime: 0, revealBookIdx: 0, revealStepIdx: 1 };
+    let submissionsMap = {};
+    let hasSubmittedThisRound = false;
+    let currentRoundRendered = -1;
 
-    // 4. Canvas Setup
-    const canvas = document.getElementById("board");
-    const ctx = canvas.getContext("2d");
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+    // 2. Mini Avatar Canvas
+    const avCanvas = document.getElementById("avatar-canvas");
+    const avCtx = avCanvas.getContext("2d");
+    avCtx.fillStyle = "#ffffff";
+    avCtx.fillRect(0, 0, avCanvas.width, avCanvas.height);
+    avCtx.lineCap = "round";
+    avCtx.lineJoin = "round";
+    let avColor = "#000000";
+    let avDrawing = false;
+    let avLast = null;
 
-    function drawLine(x0, y0, x1, y1, color, size) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = size;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
-    }
+    const avSwatches = document.getElementById("avatar-swatches");
+    COLORS.slice(0, 8).forEach((c, idx) => {
+      const btn = document.createElement("div");
+      btn.className = "mini-swatch" + (idx === 0 ? " active" : "");
+      btn.style.background = c;
+      btn.onclick = () => {
+        document.querySelectorAll(".mini-swatch").forEach(s => s.classList.remove("active"));
+        btn.classList.add("active");
+        avColor = c;
+      };
+      avSwatches.appendChild(btn);
+    });
 
-    function getCanvasCoords(e) {
-      const rect = canvas.getBoundingClientRect();
+    function getAvCoords(e) {
+      const rect = avCanvas.getBoundingClientRect();
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
       return {
-        x: ((clientX - rect.left) / rect.width) * canvas.width,
-        y: ((clientY - rect.top) / rect.height) * canvas.height
+        x: ((clientX - rect.left) / rect.width) * avCanvas.width,
+        y: ((clientY - rect.top) / rect.height) * avCanvas.height
       };
     }
 
-    // Build Swatches
-    const swatchWrap = document.getElementById("color-swatches");
-    COLORS.forEach((c, idx) => {
-      const btn = document.createElement("div");
-      btn.className = "swatch" + (idx === 0 ? " active" : "");
-      btn.style.background = c;
-      btn.onclick = () => {
-        document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
-        btn.classList.add("active");
-        currentBrush.color = c;
-      };
-      swatchWrap.appendChild(btn);
+    avCanvas.addEventListener("mousedown", (e) => { avDrawing = true; avLast = getAvCoords(e); });
+    avCanvas.addEventListener("mousemove", (e) => {
+      if (!avDrawing) return;
+      const pos = getAvCoords(e);
+      avCtx.strokeStyle = avColor;
+      avCtx.lineWidth = 5;
+      avCtx.beginPath();
+      avCtx.moveTo(avLast.x, avLast.y);
+      avCtx.lineTo(pos.x, pos.y);
+      avCtx.stroke();
+      avLast = pos;
     });
+    window.addEventListener("mouseup", () => { avDrawing = false; });
+    avCanvas.addEventListener("touchstart", (e) => { e.preventDefault(); avDrawing = true; avLast = getAvCoords(e); }, { passive: false });
+    avCanvas.addEventListener("touchmove", (e) => {
+      if (!avDrawing) return;
+      e.preventDefault();
+      const pos = getAvCoords(e);
+      avCtx.strokeStyle = avColor;
+      avCtx.lineWidth = 5;
+      avCtx.beginPath();
+      avCtx.moveTo(avLast.x, avLast.y);
+      avCtx.lineTo(pos.x, pos.y);
+      avCtx.stroke();
+      avLast = pos;
+    }, { passive: false });
 
-    document.querySelectorAll(".size-btn").forEach(btn => {
-      btn.onclick = () => { currentBrush.size = Number(btn.dataset.size); };
-    });
+    document.getElementById("avatar-clear-btn").onclick = () => {
+      avCtx.fillStyle = "#ffffff";
+      avCtx.fillRect(0, 0, avCanvas.width, avCanvas.height);
+    };
 
     // Firebase Refs
-    const roomRef = ref(db, `rooms/${roomId}`);
     const playersRef = ref(db, `rooms/${roomId}/players`);
-    const strokesRef = ref(db, `rooms/${roomId}/strokes`);
-    const chatRef = ref(db, `rooms/${roomId}/chat`);
-    const stateRef = ref(db, `rooms/${roomId}/state`);
+    const gameRef = ref(db, `rooms/${roomId}/game`);
+    const subsRef = ref(db, `rooms/${roomId}/submissions`);
 
-    // 5. Join Flow
-    document.getElementById("join-btn").onclick = () => {
+    // 3. Join Flow
+    function joinGame() {
       const val = document.getElementById("name-input").value.trim();
       if (!val) return;
       myName = val;
+      myAvatar = avCanvas.toDataURL("image/png", 0.7);
       document.getElementById("join-overlay").style.display = "none";
 
       const myPlayerRef = ref(db, `rooms/${roomId}/players/${myId}`);
-      set(myPlayerRef, { name: myName, score: 0 });
+      set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: Date.now() });
       onDisconnect(myPlayerRef).remove();
-      push(chatRef, { system: true, text: `🐀 ${myName} scurried into the room!` });
-    };
-
-    // 6. Drawing Input (Only enabled for active drawer, or anyone in free-draw lobby)
-    function canIDraw() {
-      return roomState.status === "lobby" || roomState.drawerId === myId;
     }
 
-    function startDraw(e) {
-      if (!canIDraw()) return;
-      isDrawing = true;
-      lastPos = getCanvasCoords(e);
-    }
-
-    function moveDraw(e) {
-      if (!isDrawing || !canIDraw()) return;
-      e.preventDefault();
-      const pos = getCanvasCoords(e);
-      drawLine(lastPos.x, lastPos.y, pos.x, pos.y, currentBrush.color, currentBrush.size);
-      push(strokesRef, {
-        x0: Math.round(lastPos.x), y0: Math.round(lastPos.y),
-        x1: Math.round(pos.x), y1: Math.round(pos.y),
-        c: currentBrush.color, s: currentBrush.size
-      });
-      lastPos = pos;
-    }
-
-    function endDraw() { isDrawing = false; lastPos = null; }
-
-    canvas.addEventListener("mousedown", startDraw);
-    canvas.addEventListener("mousemove", moveDraw);
-    window.addEventListener("mouseup", endDraw);
-    canvas.addEventListener("touchstart", startDraw, { passive: false });
-    canvas.addEventListener("touchmove", moveDraw, { passive: false });
-    window.addEventListener("touchend", endDraw);
-
-    document.getElementById("clear-btn").onclick = () => {
-      if (!canIDraw()) return;
-      remove(strokesRef);
-    };
-
-    // 7. Listen to Strokes & Clear
-    onChildAdded(strokesRef, (snap) => {
-      const d = snap.val();
-      if (d) drawLine(d.x0, d.y0, d.x1, d.y1, d.c, d.s);
+    document.getElementById("join-btn").onclick = joinGame;
+    document.getElementById("name-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") joinGame();
     });
 
-    onValue(strokesRef, (snap) => {
-      if (!snap.exists()) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
-    });
-
-    // 8. Players & Game State Sync
-    onValue(playersRef, (snap) => {
-      playersMap = snap.val() || {};
+    // 4. Render Players Sidebar (shows green checkmark when ready!)
+    function renderPlayers() {
       const list = document.getElementById("player-list");
+      const entries = Object.entries(playersMap).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+      document.getElementById("player-count").textContent = entries.length;
       list.innerHTML = "";
-      Object.entries(playersMap).forEach(([id, p]) => {
+
+      const roundSubs = (gameState.status === "playing" && submissionsMap[gameState.round]) || {};
+
+      entries.forEach(([id, p]) => {
+        const isDone = Boolean(roundSubs[id]);
         const div = document.createElement("div");
-        div.className = "player-item" + (roomState.drawerId === id ? " drawing" : "");
-        div.innerHTML = `<span>${roomState.drawerId === id ? "✏️ " : ""}${p.name}</span><strong>${p.score}</strong>`;
+        div.className = "player-item" + (isDone ? " done" : "");
+        div.innerHTML = `
+          <div class="player-left">
+            ${p.avatar ? `<img class="player-avatar" src="${p.avatar}" alt="" />` : ""}
+            <span class="player-name">${p.name}</span>
+          </div>
+          <span>${gameState.status === "playing" ? (isDone ? "✅" : "⏳") : "🐀"}</span>
+        `;
         list.appendChild(div);
       });
+    }
+
+    onValue(playersRef, (snap) => {
+      playersMap = snap.val() || {};
+      renderPlayers();
     });
 
-    onValue(stateRef, (snap) => {
-      if (!snap.exists()) return;
-      const prevWord = roomState.word;
-      roomState = snap.val();
-      if (prevWord !== roomState.word) hasGuessedCorrectly = false;
+    onValue(subsRef, (snap) => {
+      submissionsMap = snap.val() || {};
+      renderPlayers();
+      checkAutoAdvanceRound();
+    });
 
-      const wordDisplay = document.getElementById("word-display");
-      const toolbar = document.getElementById("toolbar");
+    // 5. Start Game & Round Progression
+    document.getElementById("start-game-btn").onclick = () => {
+      const order = Object.keys(playersMap).sort((a, b) => (playersMap[a].joinedAt || 0) - (playersMap[b].joinedAt || 0));
+      if (order.length === 0) return;
 
-      if (roomState.status === "playing") {
-        if (roomState.drawerId === myId) {
-          wordDisplay.textContent = `DRAW: ${roomState.word}`;
-          toolbar.style.visibility = "visible";
-        } else {
-          const masked = roomState.word.replace(/[A-Z]/g, "_ ");
-          wordDisplay.textContent = masked;
-          toolbar.style.visibility = "hidden";
-        }
+      remove(subsRef);
+      set(gameRef, {
+        status: "playing",
+        round: 0,
+        totalRounds: order.length,
+        order,
+        endTime: Date.now() + 45000,
+        revealBookIdx: 0,
+        revealStepIdx: 1
+      });
+    };
+
+    // Determine which player's book I am currently working on in round `r`
+    function getTargetBookOwnerId(round, order) {
+      const myIdx = order.indexOf(myId);
+      if (myIdx === -1 || order.length === 0) return myId;
+      const targetIdx = (myIdx + round) % order.length;
+      return order[targetIdx];
+    }
+
+    function getPreviousAuthorId(round, order) {
+      const myIdx = order.indexOf(myId);
+      const prevIdx = (myIdx + 1) % order.length;
+      return order[prevIdx];
+    }
+
+    function submitRoundEntry(type, content) {
+      if (hasSubmittedThisRound) return;
+      hasSubmittedThisRound = true;
+      const bookOwnerId = getTargetBookOwnerId(gameState.round, gameState.order);
+      set(ref(db, `rooms/${roomId}/submissions/${gameState.round}/${myId}`), {
+        authorId: myId,
+        bookOwnerId,
+        type,
+        content
+      });
+      renderWaitingScreen();
+    }
+
+    // Host (first player in order) advances the round when everyone submits or timer expires
+    function checkAutoAdvanceRound() {
+      if (gameState.status !== "playing") return;
+      const order = gameState.order || [];
+      if (order[0] !== myId) return; // Only room host triggers round transition
+
+      const roundSubs = submissionsMap[gameState.round] || {};
+      const allDone = order.every(pid => Boolean(roundSubs[pid]));
+      if (allDone) {
+        advanceToNextRound();
+      }
+    }
+
+    function advanceToNextRound() {
+      const nextRound = gameState.round + 1;
+      if (nextRound >= gameState.totalRounds) {
+        update(gameRef, {
+          status: "reveal",
+          endTime: 0,
+          revealBookIdx: 0,
+          revealStepIdx: 1
+        });
       } else {
-        wordDisplay.textContent = "FREE DRAW LOBBY";
-        toolbar.style.visibility = "visible";
+        const isNextDraw = nextRound % 2 === 1;
+        update(gameRef, {
+          round: nextRound,
+          endTime: Date.now() + (isNextDraw ? 60000 : 40000)
+        });
+      }
+    }
+
+    // 6. Render Active Round UI
+    onValue(gameRef, (snap) => {
+      if (!snap.exists()) return;
+      gameState = snap.val();
+      renderPlayers();
+
+      const badge = document.getElementById("round-badge");
+      const startBtn = document.getElementById("start-game-btn");
+
+      if (gameState.status === "lobby") {
+        currentRoundRendered = -1;
+        badge.textContent = "LOBBY";
+        startBtn.textContent = "Start Game";
+      } else if (gameState.status === "playing") {
+        startBtn.textContent = "Restart";
+        const isDrawRound = gameState.round % 2 === 1;
+        badge.textContent = `ROUND ${gameState.round + 1} / ${gameState.totalRounds} — ${isDrawRound ? "DRAW!" : "WRITE!"}`;
+
+        if (currentRoundRendered !== gameState.round) {
+          currentRoundRendered = gameState.round;
+          hasSubmittedThisRound = Boolean(submissionsMap[gameState.round]?.[myId]);
+          if (hasSubmittedThisRound) {
+            renderWaitingScreen();
+          } else if (isDrawRound) {
+            renderDrawRound();
+          } else {
+            renderWriteRound();
+          }
+        }
+      } else if (gameState.status === "reveal") {
+        currentRoundRendered = -1;
+        badge.textContent = "ALBUM REVEAL 📖";
+        startBtn.textContent = "Play Again";
+        renderRevealStage();
       }
     });
 
-    // Start Round Button
-    document.getElementById("start-round-btn").onclick = () => {
-      const ids = Object.keys(playersMap);
-      if (ids.length === 0) return;
-      const nextDrawer = ids[Math.floor(Math.random() * ids.length)];
-      const word = WORDS[Math.floor(Math.random() * WORDS.length)];
-      remove(strokesRef);
-      set(stateRef, {
-        status: "playing",
-        drawerId: nextDrawer,
-        word,
-        endTime: Date.now() + 60000
-      });
-      push(chatRef, { system: true, text: `🎨 New round! ${playersMap[nextDrawer]?.name || "Someone"} is drawing!` });
-    };
+    function renderWaitingScreen() {
+      document.getElementById("stage").innerHTML = `
+        <div class="prompt-card">
+          <h3>✅ Locked In!</h3>
+          <p style="color: var(--muted);">Waiting for the other rats to finish...</p>
+        </div>
+      `;
+    }
 
-    // Timer Loop
+    function renderWriteRound() {
+      const stage = document.getElementById("stage");
+      const isFirstRound = gameState.round === 0;
+      let prevDrawingHtml = "";
+
+      if (!isFirstRound) {
+        const prevAuthorId = getPreviousAuthorId(gameState.round, gameState.order);
+        const prevEntry = submissionsMap[gameState.round - 1]?.[prevAuthorId];
+        if (prevEntry && prevEntry.content) {
+          prevDrawingHtml = `<img class="prev-drawing" src="${prevEntry.content}" alt="Drawing to describe" />`;
+        }
+      }
+
+      stage.innerHTML = `
+        <div class="prompt-card">
+          <h3>${isFirstRound ? "✍️ Write a funny prompt to start!" : "🤔 What is going on in this drawing?"}</h3>
+          ${prevDrawingHtml}
+          <input id="round-text-input" class="prompt-input" type="text" maxlength="80" placeholder="${isFirstRound ? "e.g. A rat riding a skateboard into a volcano" : "Describe what you see..."}" autocomplete="off" />
+          <button id="submit-text-btn" class="green" style="width: 100%; padding: 10px;">Done</button>
+        </div>
+      `;
+
+      const inp = document.getElementById("round-text-input");
+      enableInputShortcuts(inp);
+      inp.focus();
+
+      const submit = () => {
+        const val = inp.value.trim() || "A mysterious blob";
+        submitRoundEntry("text", val);
+      };
+      document.getElementById("submit-text-btn").onclick = submit;
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+    }
+
+    let activeCanvasRef = null;
+
+    function renderDrawRound() {
+      const stage = document.getElementById("stage");
+      const prevAuthorId = getPreviousAuthorId(gameState.round, gameState.order);
+      const prevEntry = submissionsMap[gameState.round - 1]?.[prevAuthorId];
+      const promptText = prevEntry?.content || "Draw a chaotic rat!";
+
+      stage.innerHTML = `
+        <div class="draw-stage">
+          <div class="target-prompt-banner">🎨 Draw: "${promptText}"</div>
+          <div class="canvas-wrap">
+            <canvas id="board" width="800" height="520"></canvas>
+          </div>
+          <div class="toolbar">
+            <div class="colors" id="color-swatches"></div>
+            <div class="sizes">
+              <button type="button" class="secondary size-btn" data-size="3">S</button>
+              <button type="button" class="secondary size-btn" data-size="8">M</button>
+              <button type="button" class="secondary size-btn" data-size="18">L</button>
+              <button type="button" id="undo-btn" class="secondary">Undo</button>
+              <button type="button" id="clear-btn" class="red">Clear</button>
+              <button type="button" id="submit-draw-btn" class="green">Done</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const canvas = document.getElementById("board");
+      activeCanvasRef = canvas;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      let brush = { color: "#000000", size: 6 };
+      let drawing = false;
+      let last = null;
+      let history = [];
+
+      function saveSnapshot() {
+        history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+        if (history.length > 25) history.shift();
+      }
+      saveSnapshot();
+
+      const swatchWrap = document.getElementById("color-swatches");
+      COLORS.forEach((c, idx) => {
+        const btn = document.createElement("div");
+        btn.className = "swatch" + (idx === 0 ? " active" : "");
+        btn.style.background = c;
+        btn.onclick = () => {
+          document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+          btn.classList.add("active");
+          brush.color = c;
+        };
+        swatchWrap.appendChild(btn);
+      });
+
+      document.querySelectorAll(".size-btn").forEach(btn => {
+        btn.onclick = () => { brush.size = Number(btn.dataset.size); };
+      });
+
+      function getCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: ((clientX - rect.left) / rect.width) * canvas.width,
+          y: ((clientY - rect.top) / rect.height) * canvas.height
+        };
+      }
+
+      canvas.addEventListener("mousedown", (e) => { drawing = true; last = getCoords(e); });
+      canvas.addEventListener("mousemove", (e) => {
+        if (!drawing) return;
+        const pos = getCoords(e);
+        ctx.strokeStyle = brush.color;
+        ctx.lineWidth = brush.size;
+        ctx.beginPath();
+        ctx.moveTo(last.x, last.y);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+        last = pos;
+      });
+      window.addEventListener("mouseup", () => {
+        if (drawing) { drawing = false; saveSnapshot(); }
+      });
+
+      canvas.addEventListener("touchstart", (e) => { e.preventDefault(); drawing = true; last = getCoords(e); }, { passive: false });
+      canvas.addEventListener("touchmove", (e) => {
+        if (!drawing) return;
+        e.preventDefault();
+        const pos = getCoords(e);
+        ctx.strokeStyle = brush.color;
+        ctx.lineWidth = brush.size;
+        ctx.beginPath();
+        ctx.moveTo(last.x, last.y);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+        last = pos;
+      }, { passive: false });
+      window.addEventListener("touchend", () => {
+        if (drawing) { drawing = false; saveSnapshot(); }
+      });
+
+      document.getElementById("undo-btn").onclick = () => {
+        if (history.length > 1) {
+          history.pop();
+          ctx.putImageData(history[history.length - 1], 0, 0);
+        }
+      };
+
+      document.getElementById("clear-btn").onclick = () => {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        saveSnapshot();
+      };
+
+      document.getElementById("submit-draw-btn").onclick = () => {
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+        submitRoundEntry("draw", dataUrl);
+      };
+    }
+
+    // 7. Album Reveal Stage (Synchronized for everyone!)
+    function renderRevealStage() {
+      const stage = document.getElementById("stage");
+      const order = gameState.order || [];
+      const bookIdx = Math.min(gameState.revealBookIdx || 0, order.length - 1);
+      const bookOwnerId = order[bookIdx];
+      const bookOwner = playersMap[bookOwnerId]?.name || "Player";
+
+      // Gather all entries belonging to this book in round order
+      const chain = [];
+      for (let r = 0; r < (gameState.totalRounds || 0); r++) {
+        const roundObj = submissionsMap[r] || {};
+        const entry = Object.values(roundObj).find(item => item.bookOwnerId === bookOwnerId);
+        if (entry) chain.push(entry);
+      }
+
+      const visibleCount = Math.min(gameState.revealStepIdx || 1, chain.length);
+      const isHost = order[0] === myId;
+
+      let stepsHtml = "";
+      for (let i = 0; i < visibleCount; i++) {
+        const item = chain[i];
+        const author = playersMap[item.authorId] || { name: "Unknown", avatar: "" };
+        stepsHtml += `
+          <div class="album-step">
+            <div class="album-author">
+              ${author.avatar ? `<img src="${author.avatar}" alt="" />` : ""}
+              <span>${author.name} ${item.type === "draw" ? "drew:" : "wrote:"}</span>
+            </div>
+            ${item.type === "draw"
+              ? `<img class="album-img" src="${item.content}" alt="Drawing" />`
+              : `<div class="album-text">"${item.content}"</div>`}
+          </div>
+        `;
+      }
+
+      stage.innerHTML = `
+        <div class="album-wrap">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>📖 ${bookOwner}'s Book (${bookIdx + 1}/${order.length})</h3>
+            ${isHost ? `<button id="reveal-next-btn" class="green">${visibleCount < chain.length ? "Reveal Next" : (bookIdx + 1 < order.length ? "Next Book ➡️" : "Finish 🎉")}</button>` : `<small style="color:var(--muted);">Host controls reveal</small>`}
+          </div>
+          <div class="album-feed" id="album-feed">${stepsHtml}</div>
+        </div>
+      `;
+
+      const feed = document.getElementById("album-feed");
+      feed.scrollTop = feed.scrollHeight;
+
+      if (isHost) {
+        document.getElementById("reveal-next-btn").onclick = () => {
+          if (visibleCount < chain.length) {
+            update(gameRef, { revealStepIdx: visibleCount + 1 });
+          } else if (bookIdx + 1 < order.length) {
+            update(gameRef, { revealBookIdx: bookIdx + 1, revealStepIdx: 1 });
+          } else {
+            update(gameRef, { status: "lobby", round: 0 });
+          }
+        };
+      }
+    }
+
+    // 8. Timer & Auto-Submit on Timeout
     setInterval(() => {
       const timerEl = document.getElementById("timer-display");
-      if (roomState.status !== "playing") {
+      if (gameState.status !== "playing") {
         timerEl.textContent = "--";
         return;
       }
-      const left = Math.max(0, Math.ceil((roomState.endTime - Date.now()) / 1000));
+      const left = Math.max(0, Math.ceil((gameState.endTime - Date.now()) / 1000));
       timerEl.textContent = `${left}s`;
-      if (left === 0 && roomState.drawerId === myId) {
-        push(chatRef, { system: true, text: `⏰ Time's up! The word was: ${roomState.word}` });
-        set(stateRef, { status: "lobby", drawerId: null, word: "", endTime: 0 });
+
+      if (left === 0 && !hasSubmittedThisRound) {
+        const isDrawRound = gameState.round % 2 === 1;
+        if (isDrawRound && activeCanvasRef) {
+          submitRoundEntry("draw", activeCanvasRef.toDataURL("image/jpeg", 0.72));
+        } else {
+          const inp = document.getElementById("round-text-input");
+          submitRoundEntry("text", (inp && inp.value.trim()) || "Out of time!");
+        }
       }
     }, 500);
-
-    // 9. Chat & Guess Checking
-    onChildAdded(chatRef, (snap) => {
-      const m = snap.val();
-      if (!m) return;
-      const log = document.getElementById("chat-log");
-      const div = document.createElement("div");
-      div.className = "msg" + (m.system ? " system" : "") + (m.correct ? " correct" : "");
-      div.textContent = m.system ? m.text : `${m.sender}: ${m.text}`;
-      log.appendChild(div);
-      log.scrollTop = log.scrollHeight;
-    });
-
-    document.getElementById("chat-form").onsubmit = (e) => {
-      e.preventDefault();
-      const input = document.getElementById("guess-input");
-      const guess = input.value.trim();
-      if (!guess || !myName) return;
-      input.value = "";
-
-      if (
-        roomState.status === "playing" &&
-        roomState.drawerId !== myId &&
-        !hasGuessedCorrectly &&
-        guess.toUpperCase() === roomState.word.toUpperCase()
-      ) {
-        hasGuessedCorrectly = true;
-        const currentScore = playersMap[myId]?.score || 0;
-        update(ref(db, `rooms/${roomId}/players/${myId}`), { score: currentScore + 100 });
-        push(chatRef, { correct: true, text: `🎉 ${myName} guessed the word! (+100 pts)` });
-      } else {
-        push(chatRef, { sender: myName, text: guess });
-      }
-    };
   </script>
 </body>
 </html>
