@@ -982,49 +982,47 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getDatabase, initializeDatabase, ref, set, get, onValue, remove, update, onDisconnect
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {
+  getDatabase, ref, set, get, onValue, remove, update, onDisconnect
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    const params = new URLSearchParams(window.location.search);
-    const isEmbeddedInDiscord = Boolean(
-      params.get("frame_id") ||
-      params.get("instance_id") ||
-      window.location.hostname.endsWith("discordsays.com")
-    );
+const params = new URLSearchParams(window.location.search);
+const isEmbeddedInDiscord = Boolean(
+  params.get("frame_id") ||
+  params.get("instance_id") ||
+  window.location.hostname.endsWith("discordsays.com")
+);
 
-    // Optional Discord SDK load (non-blocking)
-    let discordSdk = null;
-    if (isEmbeddedInDiscord) {
-      import("https://esm.sh/@discord/embedded-app-sdk@1.9.0")
-        .then(({ DiscordSDK }) => {
-          discordSdk = new DiscordSDK("1580998556016320582");
-          return discordSdk.ready();
-        })
-        .catch(() => {
-          discordSdk = null;
-        });
-    }
+let discordSdk = null;
+if (isEmbeddedInDiscord) {
+  import("https://esm.sh/@discord/embedded-app-sdk@1.9.0")
+    .then(({ DiscordSDK, patchUrlMappings }) => {
+      if (typeof patchUrlMappings === "function") {
+        patchUrlMappings([
+          { prefix: "/firebase-db", target: "ratdraws-1edca-default-rtdb.firebaseio.com" },
+          { prefix: "/firebase-ws", target: "ratdraws-1edca-default-rtdb.firebaseio.com" }
+        ]);
+      }
+      discordSdk = new DiscordSDK("1580998556016320582");
+      return discordSdk.ready();
+    })
+    .catch(() => {
+      discordSdk = null;
+    });
+}
 
-    // 1. Firebase Config — route through Discord's /firebase-db proxy when embedded
-    const directDbUrl = "https://ratdraws-1edca-default-rtdb.firebaseio.com";
-    const proxiedDbUrl = `${window.location.origin}/firebase-db`;
+const firebaseConfig = {
+  apiKey: "AIzaSyCw5yt7TFIn5m_ZZPuR4la-LBD4SFJEGXU",
+  authDomain: "ratdraws-1edca.firebaseapp.com",
+  databaseURL: "https://ratdraws-1edca-default-rtdb.firebaseio.com",
+  projectId: "ratdraws-1edca",
+  storageBucket: "ratdraws-1edca.firebasestorage.app",
+  messagingSenderId: "946852571917",
+  appId: "1:946852571917:web:57db094beb09f6f34bde44"
+};
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyCw5yt7TFIn5m_ZZPuR4la-LBD4SFJEGXU",
-      authDomain: "ratdraws-1edca.firebaseapp.com",
-      databaseURL: isEmbeddedInDiscord ? proxiedDbUrl : directDbUrl,
-      projectId: "ratdraws-1edca",
-      storageBucket: "ratdraws-1edca.firebasestorage.app",
-      messagingSenderId: "946852571917",
-      appId: "1:946852571917:web:57db094beb09f6f34bde44"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    // Force HTTP long-polling inside Discord so blocked WebSockets never stall sync
-    const db = isEmbeddedInDiscord
-      ? initializeDatabase(app, { experimentalForceLongPolling: true })
-      : getDatabase(app);
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
 
     // 3. Check if opened as a shared image viewer link (?view=...)
     const sharedViewId = params.get("view");
