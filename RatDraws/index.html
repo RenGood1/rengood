@@ -982,47 +982,52 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {
-  getDatabase, ref, set, get, onValue, remove, update, onDisconnect
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import {
+      getDatabase, ref, set, get, onValue, remove, update, onDisconnect
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { DiscordSDK, patchUrlMappings } from "https://esm.sh/@discord/embedded-app-sdk@1.9.0";
 
-const params = new URLSearchParams(window.location.search);
-const isEmbeddedInDiscord = Boolean(
-  params.get("frame_id") ||
-  params.get("instance_id") ||
-  window.location.hostname.endsWith("discordsays.com")
-);
+    try {
+      localStorage.removeItem("Firebase:previous_websocket_failure");
+    } catch (e) {}
 
-let discordSdk = null;
-if (isEmbeddedInDiscord) {
-  import("https://esm.sh/@discord/embedded-app-sdk@1.9.0")
-    .then(({ DiscordSDK, patchUrlMappings }) => {
-      if (typeof patchUrlMappings === "function") {
-        patchUrlMappings([
-          { prefix: "/firebase-db", target: "ratdraws-1edca-default-rtdb.firebaseio.com" },
-          { prefix: "/firebase-ws", target: "ratdraws-1edca-default-rtdb.firebaseio.com" }
-        ]);
+    // 1. Patch Discord Activity URL Mappings synchronously before Firebase connects
+    const params = new URLSearchParams(window.location.search);
+    const isEmbeddedInDiscord = Boolean(
+      params.get("frame_id") ||
+      params.get("instance_id") ||
+      window.location.hostname.endsWith("discordsays.com")
+    );
+    let discordSdk = null;
+
+    if (isEmbeddedInDiscord) {
+      try {
+        if (typeof patchUrlMappings === "function") {
+          patchUrlMappings([
+            { prefix: "/firebase-db", target: "ratdraws-1edca-default-rtdb.firebaseio.com" },
+            { prefix: "/firebase-ws", target: "ratdraws-1edca-default-rtdb.firebaseio.com" }
+          ]);
+        }
+        discordSdk = new DiscordSDK("1580998556016320582");
+        discordSdk.ready().catch(() => {});
+      } catch (e) {
+        discordSdk = null;
       }
-      discordSdk = new DiscordSDK("1580998556016320582");
-      return discordSdk.ready();
-    })
-    .catch(() => {
-      discordSdk = null;
-    });
-}
+    }
 
-const firebaseConfig = {
-  apiKey: "AIzaSyCw5yt7TFIn5m_ZZPuR4la-LBD4SFJEGXU",
-  authDomain: "ratdraws-1edca.firebaseapp.com",
-  databaseURL: "https://ratdraws-1edca-default-rtdb.firebaseio.com",
-  projectId: "ratdraws-1edca",
-  storageBucket: "ratdraws-1edca.firebasestorage.app",
-  messagingSenderId: "946852571917",
-  appId: "1:946852571917:web:57db094beb09f6f34bde44"
-};
+    // 2. Firebase Config
+    const firebaseConfig = {
+      apiKey: "AIzaSyCw5yt7TFIn5m_ZZPuR4la-LBD4SFJEGXU",
+      authDomain: "ratdraws-1edca.firebaseapp.com",
+      databaseURL: "https://ratdraws-1edca-default-rtdb.firebaseio.com",
+      projectId: "ratdraws-1edca",
+      storageBucket: "ratdraws-1edca.firebasestorage.app",
+      messagingSenderId: "946852571917",
+      appId: "1:946852571917:web:57db094beb09f6f34bde44"
+    };
 
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
 
     // 3. Check if opened as a shared image viewer link (?view=...)
     const sharedViewId = params.get("view");
