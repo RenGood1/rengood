@@ -199,10 +199,29 @@ header{display:grid;grid-template-columns:auto 1fr auto auto;grid-template-areas
 .reveal-next{padding:10px 22px;font-size:.95rem}
 .reveal-wait{font-size:.82rem;color:var(--text-muted);margin-left:auto}
 .album-feed{scroll-behavior:smooth}
+
+/* ===== v5: bigger art, spectator, lightbox ===== */
+.stage{justify-content:flex-start}
+.stage>.prompt-card,.stage>.spectator-wrap{margin-top:auto;margin-bottom:auto}
+.album-wrap{max-width:1000px}
+.album-feed{padding:14px}
+.album-img,.album-replay-canvas{max-height:none;height:auto;aspect-ratio:1000/650;cursor:zoom-in}
+.lightbox{position:fixed;inset:0;z-index:300;background:rgba(8,9,14,.94);align-items:center;justify-content:center;padding:10px;cursor:zoom-out}
+.lightbox img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.spectator-wrap{width:100%;max-width:920px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;animation:rise .3s ease-out}
+.spec-badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:.78rem;font-weight:700;background:rgba(156,207,238,.12);color:var(--sky);border:1px solid rgba(156,207,238,.28)}
+.spec-head h3{font-size:1.15rem;color:var(--lavender);margin:8px 0 2px}
+.spec-sub{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-muted);font-weight:700;margin-top:6px}
+.spec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;width:100%}
+.spec-card{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.spec-img{width:100%;aspect-ratio:1000/650;object-fit:contain;background:#fff;border-radius:10px;cursor:zoom-in}
+.spec-text{font-weight:700;padding:12px 8px;min-height:84px;display:flex;align-items:center;justify-content:center;line-height:1.3}
+.spec-by{font-size:.74rem;color:var(--text-muted);font-weight:600}
 </style>
 </head>
 <body>
 
+<div id="lightbox" class="lightbox" style="display:none;"><img id="lightbox-img" alt="" /></div>
 <div id="toast" class="toast"></div>
 <pre id="debug-log" title="Tap to hide"></pre>
 
@@ -283,6 +302,7 @@ header{display:grid;grid-template-columns:auto 1fr auto auto;grid-template-areas
   <div id="timer-display" class="timer">--</div>
   <div id="round-badge" class="round-badge">LOBBY</div>
   <div class="header-actions">
+    <button id="add-time-btn" class="secondary" style="display:none;">+30s</button>
     <button id="lobby-solo-btn" class="butter" style="display:none;">Solo</button>
     <button id="start-game-btn" class="mint">Start</button>
   </div>
@@ -396,6 +416,7 @@ let get = async () => ({ exists: () => false });
 let onValue = () => () => {};
 let update = async () => {};
 let onDisconnect = () => ({ remove() {} });
+let runTransaction = async () => {};
 
 try {
   localStorage.removeItem("Firebase:previous_websocket_failure");
@@ -423,7 +444,7 @@ for (const [appUrl, dbUrl] of FIREBASE_SOURCES) {
     if (inDiscord && typeof fb.forceWebSockets === "function") fb.forceWebSockets(); // long-polling can't be proxied
     const database = fb.getDatabase(appMod.initializeApp(firebaseConfig));
     ({ initializeApp } = appMod);
-    ({ getDatabase, ref, set, get, onValue, update, onDisconnect } = fb);
+    ({ getDatabase, ref, set, get, onValue, update, onDisconnect, runTransaction } = fb);
     db = database;
     firebaseOk = true;
     dbg("Firebase loaded from " + new URL(appUrl).host);
@@ -442,10 +463,20 @@ connDot.style.display = "inline-block";
 connDot.title = "Connection (tap to show/hide debug log)";
 connDot.onclick = () => { dbgEl.style.display = dbgEl.style.display === "block" ? "none" : "block"; };
 let announceSelf = null; // set once we join a multiplayer room
+let connLostTimer = null, wasOffline = false;
 onValue(ref(db, ".info/connected"), (s) => {
   const on = s.val() === true;
   connDot.classList.toggle("on", on);
   dbg("firebase connected: " + on);
+  if (announceSelf) {
+    if (!on) {
+      clearTimeout(connLostTimer);
+      connLostTimer = setTimeout(() => { wasOffline = true; toast("Connection lost, reconnecting…", 4000); }, 3500);
+    } else {
+      clearTimeout(connLostTimer);
+      if (wasOffline) { wasOffline = false; toast("Back online ✓"); }
+    }
+  }
   // After a drop (e.g. phone backgrounded) our player record was removed by onDisconnect: put it back
   if (on && announceSelf) announceSelf();
 });
@@ -543,19 +574,21 @@ let submissionsMap = {};
 let hasSubmittedThisRound = false;
 let currentRoundRenderedKey = "";
 let roundOpenedAt = 0;
-let roundTotalMs = 45000;
-let activeReplayAnimId = null, activeAutoRevealTimer = null, lastRevealRenderKey = "";
+let roundStartTs = 0;
+let activeReplayAnimId = null, activeAutoRevealTimer = null, lastRevealRenderKey = "", replayToken = 0;
 
 // Timer presets (Gartic-style: Fast / Normal / Slow)
 const SPEEDS = { fast: { label: "Fast", mult: 0.6 }, normal: { label: "Normal", mult: 1 }, slow: { label: "Slow", mult: 1.6 } };
 let roomSettings = { speed: "normal" };
 function roundDurationMs(round, speed) {
   const m = (SPEEDS[speed] || SPEEDS.normal).mult;
-  const base = round === 0 ? 45000 : (round % 2 === 1 ? 75000 : 40000); // write / draw / describe
+  const base = round === 0 ? 60000 : (round % 2 === 1 ? 120000 : 60000); // write / draw / describe
   return Math.round(base * m);
 }
-function presentPlayersByJoin() {
-  return Object.keys(playersMap).sort((a, b) => (playersMap[a].joinedAt || 0) - (playersMap[b].joinedAt || 0));
+function presentPlayersByJoin(includeSpectators = false) {
+  return Object.keys(playersMap)
+    .filter((id) => includeSpectators || !playersMap[id].spectator)
+    .sort((a, b) => (playersMap[a].joinedAt || 0) - (playersMap[b].joinedAt || 0));
 }
 // Host = whoever pressed Start while a game runs; otherwise the earliest-joined player still here
 function hostId() {
@@ -565,12 +598,14 @@ function hostId() {
     const o = gameState.order || [];
     return o.find((id) => playersMap[id]) || o[0];
   }
-  return presentPlayersByJoin()[0];
+  return presentPlayersByJoin()[0] || presentPlayersByJoin(true)[0];
 }
 const isHost = () => hostId() === myId;
 const inGame = () => isSoloMode || (gameState.order || []).includes(myId);
 
 let toastTimer = null;
+let isSpectator = false;
+let savedBrushSize = 6;
 function toast(msg, ms = 2800) {
   const t = document.getElementById("toast");
   t.textContent = msg; t.classList.add("show");
@@ -585,6 +620,7 @@ function updateHeaderControls() {
   const btn = document.getElementById("start-game-btn");
   const soloBtn = document.getElementById("lobby-solo-btn");
   const status = gameState.status;
+  document.getElementById("add-time-btn").style.display = (status === "playing" && (isSoloMode || isHost())) ? "inline-block" : "none";
   if (isSoloMode) {
     soloBtn.style.display = "none";
     btn.disabled = false;
@@ -603,6 +639,7 @@ function updateHeaderControls() {
 let advancedKey = "";
 
 function clearRevealTimers() {
+  replayToken++;
   if (activeReplayAnimId) { cancelAnimationFrame(activeReplayAnimId); activeReplayAnimId = null; }
   if (activeAutoRevealTimer) { clearTimeout(activeAutoRevealTimer); activeAutoRevealTimer = null; }
 }
@@ -966,7 +1003,7 @@ function attachMultiplayerRoom(roomCode) {
     if (saved) myJoinedAt = saved; else sessionStorage.setItem(k, String(myJoinedAt));
   } catch (e) {}
   announceSelf = () => {
-    set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: myJoinedAt }).catch((e) => dbg("announce failed: " + e.message));
+    set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: myJoinedAt, spectator: isSpectator }).catch((e) => dbg("announce failed: " + e.message));
     onDisconnect(myPlayerRef).remove();
   };
   announceSelf();
@@ -978,6 +1015,7 @@ function attachMultiplayerRoom(roomCode) {
     renderPlayers();
     updateHeaderControls();
     if (gameState.status === "lobby") renderLobbyCard();
+    if (gameState.status === "playing" && !inGame()) renderSpectatorScreen();
     checkAutoAdvanceRound();
     // If the host left mid-reveal, the new host re-renders so controls appear
     if (gameState.status === "reveal") renderRevealStage();
@@ -998,6 +1036,7 @@ function attachMultiplayerRoom(roomCode) {
         renderPlayers();
         checkAutoAdvanceRound();
         if (gameState.status === "reveal") renderRevealStage();
+        if (gameState.status === "playing" && !inGame()) renderSpectatorScreen();
       });
     }
     gameState = incoming;
@@ -1054,7 +1093,7 @@ function renderPlayers() {
     left.appendChild(nm);
     const st = document.createElement("span");
     st.className = "status-dot";
-    st.textContent = gameState.status === "playing" ? (isDone ? "Ready" : "...") : "In";
+    st.textContent = p.spectator ? "Watching" : (gameState.status === "playing" ? (isDone ? "Ready" : "...") : "In");
     div.appendChild(left); div.appendChild(st);
     list.appendChild(div);
   });
@@ -1117,6 +1156,14 @@ document.getElementById("start-game-btn").onclick = () => {
   update(gameRef, { status: "lobby", round: 0, endTime: 0 });
 };
 
+document.getElementById("add-time-btn").onclick = () => {
+  if (gameState.status !== "playing") return;
+  const newEnd = (gameState.endTime || now()) + 30000;
+  if (isSoloMode) gameState.endTime = newEnd;
+  else update(gameRef, { endTime: newEnd });
+  toast("+30 seconds");
+};
+
 function getTargetBookOwnerId(round, order) {
   if (isSoloMode) return myId;
   const myIdx = order.indexOf(myId);
@@ -1129,39 +1176,87 @@ function getPreviousAuthorId(round, order) {
   return order[(myIdx + 1) % order.length];
 }
 
+function prepareOps(ops) {
+  if (!ops || !ops.length) return null;
+  let points = 0;
+  for (const op of ops) points += op.t === "p" ? (op.p.length >> 1) : 1;
+  if (points > 24000) return null;
+  try { if (JSON.stringify(ops).length > 700000) return null; } catch (e) { return null; }
+  return ops;
+}
+
+async function writeSubmission(gameId, round, entry) {
+  const path = `rooms/${activeRoomId}/games/${gameId}/submissions/${round}/${myId}`;
+  const attempts = [entry];
+  if (entry.ops) { const lite = { ...entry }; delete lite.ops; attempts.push(lite, lite, lite); } else attempts.push(entry, entry);
+  for (let i = 0; i < attempts.length; i++) {
+    try { await set(ref(db, path), attempts[i]); return true; }
+    catch (e) {
+      dbg("submit attempt " + (i + 1) + " failed: " + e.message);
+      await new Promise((r) => setTimeout(r, 1200 * (i + 1)));
+    }
+  }
+  return false;
+}
+
 function submitRoundEntry(type, content, replayOps = null, isAutoTimeout = false) {
   if (!isAutoTimeout && Date.now() - roundOpenedAt < 500) return;
   if (hasSubmittedThisRound) return;
   hasSubmittedThisRound = true;
-  const bookOwnerId = getTargetBookOwnerId(gameState.round, gameState.order);
+  const round = gameState.round;
+  const gameId = gameState.gameId;
+  const bookOwnerId = getTargetBookOwnerId(round, gameState.order);
   const entry = { authorId: myId, bookOwnerId, type, content };
-  // Cap replay data so huge drawings don't bloat the database
-  if (replayOps && replayOps.length > 0 && replayOps.length <= 4000) entry.ops = replayOps;
+  const ops = prepareOps(replayOps);
+  if (ops) entry.ops = ops;
 
   if (isSoloMode) {
-    if (!submissionsMap[gameState.round]) submissionsMap[gameState.round] = {};
-    submissionsMap[gameState.round][myId] = entry;
+    if (!submissionsMap[round]) submissionsMap[round] = {};
+    submissionsMap[round][myId] = entry;
     renderPlayers();
     advanceToNextRound();
-  } else if (gameState.gameId) {
-    set(ref(db, `rooms/${activeRoomId}/games/${gameState.gameId}/submissions/${gameState.round}/${myId}`), entry);
+  } else if (gameId) {
+    // Draw the "locked in" screen BEFORE writing. If we are the last player in, the write itself
+    // advances the round instantly; drawing the waiting screen afterwards used to cover the new
+    // round and leave the host stuck while everyone waited on them.
     renderWaitingScreen();
+    writeSubmission(gameId, round, entry).then((ok) => {
+      if (ok || gameState.gameId !== gameId || gameState.round !== round) return;
+      toast("Couldn't send your entry. Check your connection.", 4500);
+      hasSubmittedThisRound = false;
+      currentRoundRenderedKey = "";
+      syncUiFromGameState();
+    });
   }
+}
+
+function allPresentSubmitted() {
+  const subs = submissionsMap[gameState.round] || {};
+  const present = (gameState.order || []).filter((pid) => playersMap[pid]);
+  return present.length > 0 && present.every((pid) => Boolean(subs[pid]));
+}
+
+// Any client may advance the game (atomically, via a transaction), so it never depends on one player
+let advanceInFlightKey = "";
+function requestAdvance() {
+  if (isSoloMode || gameState.status !== "playing") return;
+  const key = `${gameState.gameId}_${gameState.round}`;
+  if (advanceInFlightKey === key) return;
+  advanceInFlightKey = key;
+  dbg("advance round " + gameState.round);
+  advanceToNextRound();
+  setTimeout(() => { if (advanceInFlightKey === key) advanceInFlightKey = ""; }, 4000);
 }
 
 function checkAutoAdvanceRound() {
   if (isSoloMode || gameState.status !== "playing") return;
-  if (!isHost()) return;
-  const roundSubs = submissionsMap[gameState.round] || {};
-  // Only wait for players who are still connected
-  const present = (gameState.order || []).filter((pid) => playersMap[pid]);
-  if (present.length && present.every((pid) => Boolean(roundSubs[pid]))) advanceToNextRound();
+  if (allPresentSubmitted()) requestAdvance();
 }
 
 function advanceToNextRound() {
-  const nextRound = gameState.round + 1;
   const speed = gameState.speed || "normal";
   if (isSoloMode) {
+    const nextRound = gameState.round + 1;
     if (nextRound >= gameState.totalRounds) {
       gameState = { ...gameState, status: "reveal", endTime: 0, revealBookIdx: 0, revealStepIdx: 1, autoReveal: false };
     } else {
@@ -1170,11 +1265,13 @@ function advanceToNextRound() {
     syncUiFromGameState();
     return;
   }
-  if (nextRound >= gameState.totalRounds) {
-    update(gameRef, { status: "reveal", endTime: 0, revealBookIdx: 0, revealStepIdx: 1, autoReveal: false });
-  } else {
-    update(gameRef, { round: nextRound, endTime: now() + roundDurationMs(nextRound, speed) });
-  }
+  const expectedRound = gameState.round, expectedId = gameState.gameId;
+  runTransaction(gameRef, (g) => {
+    if (!g || g.gameId !== expectedId || g.status !== "playing" || g.round !== expectedRound) return; // someone else already advanced
+    const next = g.round + 1;
+    if (next >= g.totalRounds) return { ...g, status: "reveal", endTime: 0, revealBookIdx: 0, revealStepIdx: 1, autoReveal: false };
+    return { ...g, round: next, endTime: now() + roundDurationMs(next, g.speed || "normal") };
+  }).catch((e) => dbg("advance failed: " + e.message));
 }
 
 /* ---------- Round UI ---------- */
@@ -1194,13 +1291,14 @@ function syncUiFromGameState() {
     badge.textContent = `Round ${gameState.round + 1}/${gameState.totalRounds} · ${isDrawRound ? "Draw" : "Write"}`;
     const roundKey = `${gameState.gameId}_${gameState.round}`;
     if (!inGame()) {
-      if (currentRoundRenderedKey !== roundKey) { currentRoundRenderedKey = roundKey; renderSpectatorScreen(); }
+      renderSpectatorScreen(currentRoundRenderedKey !== roundKey);
+      currentRoundRenderedKey = roundKey;
       return;
     }
     if (currentRoundRenderedKey !== roundKey) {
       currentRoundRenderedKey = roundKey;
       roundOpenedAt = Date.now();
-      roundTotalMs = Math.max(1000, gameState.endTime - now());
+      roundStartTs = now();
       hasSubmittedThisRound = Boolean(submissionsMap[gameState.round]?.[myId]);
       if (hasSubmittedThisRound) renderWaitingScreen();
       else if (isDrawRound) renderDrawRound();
@@ -1217,13 +1315,17 @@ let lobbyKey = "";
 function renderLobbyCard(force) {
   const stage = document.getElementById("stage");
   const host = isHost();
-  const ids = Object.keys(playersMap);
+  const players = presentPlayersByJoin();
+  const watchers = Object.keys(playersMap).length - players.length;
   const speed = roomSettings.speed || "normal";
-  const key = [activeRoomId, hostId(), host, ids.length, speed].join("|");
+  const key = [activeRoomId, hostId(), host, players.length, watchers, speed, isSpectator].join("|");
   if (!force && key === lobbyKey && document.getElementById("lobby-link-input")) return;
   lobbyKey = key;
   const hostName = playersMap[hostId()]?.name || "the host";
   const link = `https://rengood.com/RatDraws/?room=${encodeURIComponent(activeRoomId)}`;
+  const status = isSpectator
+    ? "You're set to watch: you'll see every round live."
+    : (host ? "You're the host. Press Start when everyone's in." : `Waiting for ${esc(hostName)} to start.`);
   stage.innerHTML = `
     <div class="prompt-card">
       <h3>Waiting in Lobby</h3>
@@ -1239,7 +1341,8 @@ function renderLobbyCard(force) {
           ${["fast", "normal", "slow"].map((k) => `<button type="button" class="chip${k === speed ? " active" : ""}" data-speed="${k}" ${host ? "" : "disabled"}>${SPEEDS[k].label}</button>`).join("")}
         </div>
       </div>
-      <p class="muted">${ids.length} player${ids.length === 1 ? "" : "s"} here · ${host ? "You're the host. Press Start when everyone's in." : `Waiting for ${esc(hostName)} to start.`}</p>
+      <p class="muted">${players.length} player${players.length === 1 ? "" : "s"}${watchers ? ` · ${watchers} watching` : ""} · ${status}</p>
+      <button id="spec-toggle-btn" type="button" class="secondary">${isSpectator ? "🎨 Join as a player" : "👀 Just watch"}</button>
     </div>`;
   document.getElementById("lobby-copy-btn").onclick = async () => {
     const inp = document.getElementById("lobby-link-input");
@@ -1255,12 +1358,43 @@ function renderLobbyCard(force) {
       set(ref(db, `rooms/${activeRoomId}/settings/speed`), c.dataset.speed).catch(() => {});
     };
   });
+  document.getElementById("spec-toggle-btn").onclick = () => {
+    isSpectator = !isSpectator;
+    if (playersMap[myId]) playersMap[myId].spectator = isSpectator;
+    if (announceSelf) announceSelf();
+    renderPlayers(); updateHeaderControls(); renderLobbyCard(true);
+  };
 }
 
-function renderSpectatorScreen() {
-  document.getElementById("stage").innerHTML = `
-    <div class="prompt-card"><h3>Game in progress</h3>
-    <p style="color:var(--text-muted);">You joined after this game started. You'll be dealt in when the next game begins.</p></div>`;
+let specKey = "";
+function renderSpectatorScreen(force) {
+  const stage = document.getElementById("stage");
+  const round = gameState.round;
+  const order = gameState.order || [];
+  const subs = submissionsMap[round] || {};
+  const present = order.filter((id) => playersMap[id]);
+  const done = present.filter((id) => subs[id]).length;
+  const prev = round > 0 ? Object.values(submissionsMap[round - 1] || {}) : [];
+  const key = `${gameState.gameId}_${round}_${done}_${prev.length}_${isSpectator}`;
+  if (!force && key === specKey && stage.querySelector(".spectator-wrap")) return;
+  specKey = key;
+  const cards = prev.map((it) => {
+    const a = esc(playersMap[it.authorId]?.name || "Player");
+    return it.type === "draw" && safeImg(it.content)
+      ? `<div class="spec-card"><img class="spec-img" src="${it.content}" alt="" /><div class="spec-by">${a} drew</div></div>`
+      : `<div class="spec-card"><div class="spec-text">"${esc(it.content)}"</div><div class="spec-by">${a} wrote</div></div>`;
+  }).join("");
+  stage.innerHTML = `
+    <div class="spectator-wrap">
+      <div class="spec-head">
+        <span class="spec-badge">👀 Watching</span>
+        <h3>Round ${round + 1} of ${gameState.totalRounds} · ${round % 2 === 1 ? "Drawing" : "Writing"}</h3>
+        <p class="muted">${done} / ${present.length} players ready</p>
+        <p class="muted">${isSpectator ? "You're watching this game." : "You joined after this game started. You'll be dealt in next game."}</p>
+      </div>
+      ${prev.length ? `<div class="spec-sub">Last round · tap to zoom</div><div class="spec-grid">${cards}</div>` : `<p class="muted">Everyone is writing their first sentence…</p>`}
+    </div>`;
+  stage.querySelectorAll(".spec-img").forEach((img) => { img.onclick = () => openLightbox(img.src); });
 }
 
 function renderWaitingScreen() {
@@ -1319,7 +1453,7 @@ function renderDrawRound() {
           </div>
           <div class="size-slider-wrap" title="Brush Size">
             <span class="slider-dot-sm"></span>
-            <input type="range" id="board-size-slider" class="brush-slider" min="2" max="48" value="6" />
+            <input type="range" id="board-size-slider" class="brush-slider" min="2" max="48" value="${savedBrushSize}" />
             <span class="slider-dot-lg"></span>
             <span class="brush-preview-badge"><span id="board-size-preview" class="brush-preview-dot" style="width:6px;height:6px;"></span></span>
           </div>
@@ -1354,8 +1488,8 @@ function renderDrawRound() {
   if (window.ResizeObserver) new ResizeObserver(fitBoard).observe(wrap);
   window.addEventListener("resize", fitBoard);
 
-  const brush = { color: "#18181b", size: 6, tool: "brush" };
-  let drawing = false, last = null, lastMid = null, activePointer = null;
+  const brush = { color: "#18181b", size: savedBrushSize, tool: "brush" };
+  let drawing = false, last = null, lastMid = null, activePointer = null, curStroke = null;
   let undoStack = [], redoStack = [], opHistory = [];
   const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -1396,7 +1530,7 @@ function renderDrawRound() {
     updateDot();
   });
   updateDot();
-  document.getElementById("board-size-slider").oninput = (e) => { brush.size = Number(e.target.value); updateDot(); };
+  document.getElementById("board-size-slider").oninput = (e) => { brush.size = Number(e.target.value); savedBrushSize = brush.size; updateDot(); };
   document.querySelectorAll(".tool-btn").forEach((btn) => {
     btn.onclick = () => {
       document.querySelectorAll(".tool-btn").forEach((b) => b.classList.remove("active"));
@@ -1431,11 +1565,12 @@ function renderDrawRound() {
     last = pos; lastMid = pos;
     const col = strokeColor();
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(pos.x, pos.y, brush.size / 2, 0, Math.PI * 2); ctx.fill();
-    opHistory.push({ t: "d", x: pos.x, y: pos.y, c: col, s: brush.size });
+    curStroke = { t: "p", c: col, s: brush.size, p: [pos.x, pos.y] }; // one op per stroke (compact)
+    opHistory.push(curStroke);
   });
 
   function addPoint(pos) {
-    if (Math.abs(pos.x - last.x) < 0.25 && Math.abs(pos.y - last.y) < 0.25) return;
+    if (Math.abs(pos.x - last.x) < 0.8 && Math.abs(pos.y - last.y) < 0.8) return;
     const mid = { x: r1((last.x + pos.x) / 2), y: r1((last.y + pos.y) / 2) };
     const col = strokeColor();
     ctx.strokeStyle = col; ctx.lineWidth = brush.size;
@@ -1443,7 +1578,7 @@ function renderDrawRound() {
     ctx.moveTo(lastMid.x, lastMid.y);
     ctx.quadraticCurveTo(last.x, last.y, mid.x, mid.y); // smooth curve through midpoints
     ctx.stroke();
-    opHistory.push({ t: "q", x0: lastMid.x, y0: lastMid.y, cx: last.x, cy: last.y, x1: mid.x, y1: mid.y, c: col, s: brush.size });
+    if (curStroke) curStroke.p.push(pos.x, pos.y);
     lastMid = mid; last = pos;
   }
 
@@ -1459,7 +1594,7 @@ function renderDrawRound() {
     const col = strokeColor();
     ctx.strokeStyle = col; ctx.lineWidth = brush.size;
     ctx.beginPath(); ctx.moveTo(lastMid.x, lastMid.y); ctx.lineTo(last.x, last.y); ctx.stroke();
-    opHistory.push({ t: "s", x0: lastMid.x, y0: lastMid.y, x1: last.x, y1: last.y, c: col, s: brush.size });
+    curStroke = null;
     drawing = false; activePointer = null;
     saveSnapshot();
   }
@@ -1489,43 +1624,96 @@ function renderDrawRound() {
 /* ---------- Export + stroke-by-stroke replay ---------- */
 function exportBoardJpeg(canvas) {
   const out = document.createElement("canvas");
-  out.width = 1000; out.height = 650;
+  out.width = 1200; out.height = 780;
   const c = out.getContext("2d");
   c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
-  c.fillStyle = "#fff"; c.fillRect(0, 0, 1000, 650);
-  c.drawImage(canvas, 0, 0, 1000, 650);
-  return out.toDataURL("image/jpeg", 0.78);
+  c.fillStyle = "#fff"; c.fillRect(0, 0, 1200, 780);
+  c.drawImage(canvas, 0, 0, 1200, 780);
+  return out.toDataURL("image/jpeg", 0.8);
+}
+
+function buildReplayCommands(ops) {
+  const cmds = [];
+  (ops || []).forEach((op) => {
+    if (op.t === "p") {
+      const P = op.p;
+      if (!P || P.length < 2) return;
+      cmds.push({ t: "d", x: P[0], y: P[1], c: op.c, s: op.s });
+      let lx = P[0], ly = P[1], mx = P[0], my = P[1];
+      for (let i = 2; i + 1 < P.length; i += 2) {
+        const x = P[i], y = P[i + 1];
+        const nx = (lx + x) / 2, ny = (ly + y) / 2;
+        cmds.push({ t: "q", x0: mx, y0: my, cx: lx, cy: ly, x1: nx, y1: ny, c: op.c, s: op.s });
+        mx = nx; my = ny; lx = x; ly = y;
+      }
+      cmds.push({ t: "s", x0: mx, y0: my, x1: lx, y1: ly, c: op.c, s: op.s });
+    } else cmds.push(op); // fills / clears
+  });
+  return cmds;
 }
 
 function playDrawingAnimation(canvasEl, barEl, ops, fallbackUrl, onComplete) {
+  const token = ++replayToken;
+  const alive = () => token === replayToken && canvasEl.isConnected;
   const ctx = canvasEl.getContext("2d");
   ctx.setTransform(BOARD_S, 0, 0, BOARD_S, 0, 0);
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, BOARD_W, BOARD_H);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   ctx.imageSmoothingQuality = "high";
-  if (!ops || !ops.length) {
+  const finish = () => { if (!alive()) return; activeReplayAnimId = null; if (barEl) barEl.style.width = "100%"; onComplete && onComplete(); };
+
+  function drawFinished() {
     const img = new Image();
-    img.onload = () => { ctx.drawImage(img, 0, 0, BOARD_W, BOARD_H); if (barEl) barEl.style.width = "100%"; onComplete && onComplete(); };
-    img.onerror = () => { onComplete && onComplete(); };
+    img.onload = () => { if (!alive()) return; ctx.drawImage(img, 0, 0, BOARD_W, BOARD_H); finish(); };
+    img.onerror = finish;
     img.src = fallbackUrl;
-    return;
   }
+  function wipeIn() {
+    // No stroke data (very big drawing): still give it a reveal animation
+    const img = new Image();
+    img.onerror = finish;
+    img.onload = () => {
+      if (!alive()) return;
+      const frames = 100; let f = 0;
+      (function step() {
+        if (!alive()) return;
+        f++;
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, BOARD_W, (BOARD_H * f) / frames); ctx.clip();
+        ctx.drawImage(img, 0, 0, BOARD_W, BOARD_H); ctx.restore();
+        if (barEl) barEl.style.width = Math.round((f / frames) * 100) + "%";
+        if (f < frames) activeReplayAnimId = requestAnimationFrame(step); else finish();
+      })();
+    };
+    img.src = fallbackUrl;
+  }
+
+  let cmds;
+  try { cmds = buildReplayCommands(ops); } catch (e) { cmds = []; }
+  if (!cmds.length) { wipeIn(); return; }
+
   let idx = 0;
-  const total = ops.length;
-  const perFrame = Math.max(1, Math.ceil(total / 150));
+  const total = cmds.length;
+  const frames = Math.min(420, Math.max(120, Math.ceil(total / 5)));
+  const perFrame = Math.max(1, Math.ceil(total / frames));
   function step() {
-    const stop = Math.min(idx + perFrame, total);
-    while (idx < stop) {
-      const op = ops[idx++];
-      if (op.t === "d") { ctx.fillStyle = op.c; ctx.beginPath(); ctx.arc(op.x, op.y, op.s / 2, 0, Math.PI * 2); ctx.fill(); }
-      else if (op.t === "s") { ctx.strokeStyle = op.c; ctx.lineWidth = op.s; ctx.beginPath(); ctx.moveTo(op.x0, op.y0); ctx.lineTo(op.x1, op.y1); ctx.stroke(); }
-      else if (op.t === "q") { ctx.strokeStyle = op.c; ctx.lineWidth = op.s; ctx.beginPath(); ctx.moveTo(op.x0, op.y0); ctx.quadraticCurveTo(op.cx, op.cy, op.x1, op.y1); ctx.stroke(); }
-      else if (op.t === "f") floodFillCanvas(ctx, op.x * BOARD_S, op.y * BOARD_S, op.c);
-      else if (op.t === "c") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, BOARD_W, BOARD_H); }
-    }
+    if (!alive()) return;
+    try {
+      const stop = Math.min(idx + perFrame, total);
+      while (idx < stop) {
+        const op = cmds[idx++];
+        if (op.t === "d") { ctx.fillStyle = op.c; ctx.beginPath(); ctx.arc(op.x, op.y, op.s / 2, 0, Math.PI * 2); ctx.fill(); }
+        else if (op.t === "s") { ctx.strokeStyle = op.c; ctx.lineWidth = op.s; ctx.beginPath(); ctx.moveTo(op.x0, op.y0); ctx.lineTo(op.x1, op.y1); ctx.stroke(); }
+        else if (op.t === "q") { ctx.strokeStyle = op.c; ctx.lineWidth = op.s; ctx.beginPath(); ctx.moveTo(op.x0, op.y0); ctx.quadraticCurveTo(op.cx, op.cy, op.x1, op.y1); ctx.stroke(); }
+        else if (op.t === "f") floodFillCanvas(ctx, op.x * BOARD_S, op.y * BOARD_S, op.c);
+        else if (op.t === "c") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, BOARD_W, BOARD_H); }
+      }
+    } catch (e) { dbg("replay error: " + e.message); ctx.setTransform(BOARD_S, 0, 0, BOARD_S, 0, 0); drawFinished(); return; }
     if (barEl) barEl.style.width = Math.round((idx / total) * 100) + "%";
     if (idx < total) activeReplayAnimId = requestAnimationFrame(step);
-    else { activeReplayAnimId = null; onComplete && onComplete(); }
+    else {
+      // make sure the end result is exactly the saved picture
+      drawFinished();
+    }
   }
   activeReplayAnimId = requestAnimationFrame(step);
 }
@@ -1533,6 +1721,16 @@ function playDrawingAnimation(canvasEl, barEl, ops, fallbackUrl, onComplete) {
 /* ---------- Album reveal (host-driven, like Gartic Phone) ---------- */
 let revealPos = { gameId: "", book: -1, step: 0 };
 let forceReplay = false;
+let revealCtx = null;
+let revealAnimating = false;
+
+function openLightbox(src) {
+  if (!src) return;
+  document.getElementById("lightbox-img").src = src;
+  document.getElementById("lightbox").style.display = "flex";
+}
+document.getElementById("lightbox").onclick = () => { document.getElementById("lightbox").style.display = "none"; };
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") document.getElementById("lightbox").style.display = "none"; });
 
 function getChainFor(ownerId) {
   const chain = [];
@@ -1568,6 +1766,44 @@ function revealBack() {
   else if (bookIdx > 0) revealSet({ revealBookIdx: bookIdx - 1, revealStepIdx: Math.max(1, getChainFor(order[bookIdx - 1]).length) });
 }
 
+function maybeScheduleAuto() {
+  if (activeAutoRevealTimer) { clearTimeout(activeAutoRevealTimer); activeAutoRevealTimer = null; }
+  if (!revealCtx || !isHost() || gameState.autoReveal !== true || revealAnimating || gameState.status !== "reveal") return;
+  const latest = revealCtx.chain[revealCtx.visibleCount - 1];
+  activeAutoRevealTimer = setTimeout(revealForward, latest && latest.type === "draw" ? 7000 : 5500);
+}
+
+// Only the control bar is redrawn when host / auto changes, so a running animation is never interrupted
+function renderRevealBar() {
+  const slot = document.getElementById("reveal-bar-slot");
+  if (!slot || !revealCtx) return;
+  const { order, bookIdx, chain, visibleCount } = revealCtx;
+  const host = isHost();
+  const autoMode = gameState.autoReveal === true;
+  const barKey = `${host}_${autoMode}_${bookIdx}_${visibleCount}_${chain.length}`;
+  if (slot.dataset.key === barKey) return;
+  slot.dataset.key = barKey;
+  const nextLabel = visibleCount < chain.length ? "Next" : (bookIdx + 1 < order.length ? "Next album" : "Finish");
+  const backDisabled = bookIdx === 0 && visibleCount <= 1;
+  slot.innerHTML = `
+    <div class="reveal-bar">
+      <div class="reveal-progress">Album ${bookIdx + 1}/${order.length}${chain.length ? ` · Step ${visibleCount}/${chain.length}` : ""}</div>
+      ${host
+        ? `<div class="reveal-btns">
+             <button type="button" id="reveal-back-btn" class="secondary" ${backDisabled ? "disabled" : ""}>◀ Back</button>
+             <button type="button" id="reveal-next-btn" class="mint reveal-next">${nextLabel} ▶</button>
+             <button type="button" id="toggle-auto-btn" class="${autoMode ? "butter" : "secondary"}" title="Advance automatically">Auto: ${autoMode ? "On" : "Off"}</button>
+           </div>`
+        : `<div class="reveal-wait">${isSpectator ? "You're watching. " : ""}The host controls the reveal</div>`}
+    </div>`;
+  if (host) {
+    document.getElementById("reveal-next-btn").onclick = () => { clearRevealTimers(); revealAnimating = false; revealForward(); };
+    document.getElementById("reveal-back-btn").onclick = () => { clearRevealTimers(); revealAnimating = false; revealBack(); };
+    document.getElementById("toggle-auto-btn").onclick = () => revealSet({ autoReveal: !autoMode });
+  }
+  maybeScheduleAuto();
+}
+
 function renderRevealStage() {
   const order = gameState.order || [];
   if (!order.length) return;
@@ -1578,14 +1814,13 @@ function renderRevealStage() {
   if (!chain.length && !Object.keys(submissionsMap).length) return; // data still loading
 
   const visibleCount = chain.length ? Math.max(1, Math.min(gameState.revealStepIdx || 1, chain.length)) : 0;
-  const autoMode = gameState.autoReveal === true;
-  const host = isHost();
-  const renderKey = `${gameState.gameId}_${bookIdx}_${visibleCount}_${autoMode}_${host}_${chain.length}`;
-  if (renderKey === lastRevealRenderKey && !forceReplay) return;
-  lastRevealRenderKey = renderKey;
+  revealCtx = { order, bookIdx, chain, visibleCount };
+
+  const contentKey = `${gameState.gameId}_${bookIdx}_${visibleCount}_${chain.length}`;
+  if (contentKey === lastRevealRenderKey && !forceReplay && document.getElementById("album-feed")) { renderRevealBar(); return; }
+  lastRevealRenderKey = contentKey;
   clearRevealTimers();
 
-  // Animate the newest drawing only when moving forward (or when someone hits Replay)
   const forward = forceReplay || revealPos.gameId !== gameState.gameId || revealPos.book !== bookIdx || visibleCount > revealPos.step;
   revealPos = { gameId: gameState.gameId, book: bookIdx, step: visibleCount };
   forceReplay = false;
@@ -1612,40 +1847,31 @@ function renderRevealStage() {
         </div>
         ${isDraw
           ? (isLatest && animateLatest
-              ? `<canvas id="active-replay-canvas" class="album-replay-canvas" width="1600" height="1040"></canvas><div class="replay-bar-wrap"><div id="replay-bar-fill" class="replay-bar-fill"></div></div>`
-              : (safeImg(item.content) ? `<img class="album-img" src="${item.content}" alt="Drawing" />` : ""))
+              ? `<canvas id="active-replay-canvas" class="album-replay-canvas" data-zoom="${i}" width="1600" height="1040"></canvas><div class="replay-bar-wrap"><div id="replay-bar-fill" class="replay-bar-fill"></div></div>`
+              : (safeImg(item.content) ? `<img class="album-img" data-zoom="${i}" src="${item.content}" alt="Drawing" />` : ""))
           : `<div class="album-text">"${esc(item.content)}"</div>`}
       </div>`;
   }
   if (!chain.length) stepsHtml = `<div class="album-step"><div class="album-text">Nothing was written or drawn in this album.</div></div>`;
-
-  const nextLabel = visibleCount < chain.length ? "Next" : (bookIdx + 1 < order.length ? "Next album" : "Finish");
-  const backDisabled = bookIdx === 0 && visibleCount <= 1;
 
   stage.innerHTML = `
     <div class="album-wrap">
       <div class="album-header-bar">
         <div class="album-title">${esc(bookOwner)}'s album</div>
         <div class="album-controls">
-          ${chain.length ? `<button type="button" id="download-chain-btn" class="secondary" style="font-size:.78rem;padding:6px 10px;">Share strip</button>` : ""}
+          ${chain.length ? `<span class="muted">Tap a drawing to zoom</span><button type="button" id="download-chain-btn" class="secondary" style="font-size:.78rem;padding:6px 10px;">Share strip</button>` : ""}
         </div>
       </div>
       <div class="album-feed" id="album-feed">${stepsHtml}</div>
-      <div class="reveal-bar">
-        <div class="reveal-progress">Album ${bookIdx + 1}/${order.length}${chain.length ? ` · Step ${visibleCount}/${chain.length}` : ""}</div>
-        ${host
-          ? `<div class="reveal-btns">
-               <button type="button" id="reveal-back-btn" class="secondary" ${backDisabled ? "disabled" : ""}>◀ Back</button>
-               <button type="button" id="reveal-next-btn" class="mint reveal-next">${nextLabel} ▶</button>
-               <button type="button" id="toggle-auto-btn" class="${autoMode ? "butter" : "secondary"}" title="Advance automatically">Auto: ${autoMode ? "On" : "Off"}</button>
-             </div>`
-          : `<div class="reveal-wait">The host controls the reveal</div>`}
-      </div>
+      <div id="reveal-bar-slot"></div>
     </div>`;
 
   const feed = document.getElementById("album-feed");
   feed.scrollTop = feed.scrollHeight;
 
+  stage.querySelectorAll("[data-zoom]").forEach((el) => {
+    el.onclick = () => { const it = chain[Number(el.dataset.zoom)]; if (it) openLightbox(it.content); };
+  });
   stage.querySelectorAll(".dl-mini-btn[data-step-idx]").forEach((btn) => {
     btn.onclick = () => {
       const idx = Number(btn.dataset.stepIdx);
@@ -1659,25 +1885,15 @@ function renderRevealStage() {
   const stripBtn = document.getElementById("download-chain-btn");
   if (stripBtn) stripBtn.onclick = () => shareFullBookStrip(bookOwner, chain.slice(0, visibleCount));
 
-  if (host) {
-    document.getElementById("reveal-next-btn").onclick = () => { clearRevealTimers(); revealForward(); };
-    document.getElementById("reveal-back-btn").onclick = () => { clearRevealTimers(); revealBack(); };
-    document.getElementById("toggle-auto-btn").onclick = () => revealSet({ autoReveal: !autoMode });
-  }
-
-  // Auto mode is OFF by default; when on, hold long enough to enjoy each step
-  const scheduleNext = (ms) => {
-    if (!host || !autoMode) return;
-    activeAutoRevealTimer = setTimeout(revealForward, ms);
-  };
+  revealAnimating = animateLatest;
+  renderRevealBar();
   if (animateLatest) {
     playDrawingAnimation(
       document.getElementById("active-replay-canvas"),
       document.getElementById("replay-bar-fill"),
-      latestItem.ops, latestItem.content, () => scheduleNext(7000)
+      latestItem.ops, latestItem.content,
+      () => { revealAnimating = false; maybeScheduleAuto(); }
     );
-  } else if (latestItem) {
-    scheduleNext(latestItem.type === "draw" ? 5000 : 5500);
   }
 }
 
@@ -1685,6 +1901,7 @@ function renderRevealStage() {
 window.addEventListener("keydown", (e) => {
   if (gameState.status !== "reveal" || !isHost()) return;
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (document.getElementById("lightbox").style.display === "flex") return;
   if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); document.getElementById("reveal-next-btn")?.click(); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); document.getElementById("reveal-back-btn")?.click(); }
 });
@@ -1701,11 +1918,10 @@ setInterval(() => {
   const left = Math.ceil(leftMs / 1000);
   timerEl.textContent = left + "s";
   timerEl.classList.toggle("low", left > 0 && left <= 10);
-  barFill.style.width = Math.min(100, (leftMs / roundTotalMs) * 100) + "%";
-  if (left === 0 && !isSoloMode && isHost() && now() > gameState.endTime + 4000) {
-    // A player is frozen/backgrounded: don't let them hold up everyone else
-    const k = `${gameState.gameId}_${gameState.round}`;
-    if (advancedKey !== k) { advancedKey = k; dbg("force-advance round " + gameState.round); advanceToNextRound(); }
+  barFill.style.width = Math.min(100, (leftMs / Math.max(1000, gameState.endTime - roundStartTs)) * 100) + "%";
+  if (!isSoloMode) {
+    checkAutoAdvanceRound(); // watchdog: never rely on a single event firing
+    if (left === 0 && now() > gameState.endTime + (isHost() ? 4000 : 9000)) requestAdvance();
   }
   if (left === 0 && !hasSubmittedThisRound && inGame()) {
     const isDrawRound = gameState.round % 2 === 1;
