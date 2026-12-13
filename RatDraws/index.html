@@ -282,11 +282,28 @@ html,body{height:var(--app-h,100dvh)}
   .stage{padding:6px!important;gap:6px}
   .draw-stage{gap:5px}
 }
+
+/* ===== v7: color bar with recents + picker, host tag, vote icons ===== */
+.color-bar{flex-direction:column;align-items:stretch;gap:7px}
+#avatar-color-bar{flex-wrap:nowrap;overflow:visible;justify-content:flex-start}
+.cb-main{display:flex;align-items:center;gap:9px;width:100%}
+.cs-picker{position:relative;flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:conic-gradient(from 0deg,#f79cb0,#f7d486,#7ce3b3,#89cff0,#b89cf7,#f79cb0);border:2px solid rgba(255,255,255,.6);cursor:pointer;overflow:hidden;box-shadow:0 0 0 3px rgba(0,0,0,.2)}
+.cs-picker input[type=color]{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);opacity:0;cursor:pointer;border:0;padding:0}
+.recent-row{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px 2px}
+.recent-row::-webkit-scrollbar{display:none}
+.recent-label{font-size:.64rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);font-weight:700;flex-shrink:0;margin-right:2px}
+.cs-recent{flex:0 0 22px;width:22px;height:22px;border-radius:50%;padding:0;border:2px solid rgba(255,255,255,.25);box-shadow:none;transition:transform .12s,border-color .12s}
+.cs-recent:hover{transform:scale(1.1);filter:none}
+.cs-recent.active{border-color:#fff;transform:scale(1.14)}
+.host-tag{font-size:.6rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--butter);background:rgba(241,217,160,.14);border:1px solid rgba(241,217,160,.3);padding:1px 6px;border-radius:999px;flex-shrink:0}
+.vote-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.vote-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:360px){.cs-picker{flex-basis:26px;width:26px;height:26px}}
 </style>
 </head>
 <body>
 
-<div id="lightbox" class="lightbox" style="display:none;"><img id="lightbox-img" alt="" draggable="false" /><button type="button" id="lightbox-close" class="lb-close" aria-label="Close">✕</button></div>
+<div id="lightbox" class="lightbox" style="display:none;"><img id="lightbox-img" alt="" draggable="false" /><button type="button" id="lightbox-close" class="lb-close" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="toast" class="toast"></div>
 <pre id="debug-log" title="Tap to hide"></pre>
 
@@ -360,7 +377,6 @@ html,body{height:var(--app-h,100dvh)}
 <header>
   <div class="brand">
     <span class="brand-title">RatDraws</span>
-    <span id="conn-dot" class="conn-dot" title="Connection"></span>
     <span id="room-pill" class="room-pill" title="Tap to copy room code">ROOM</span>
     <span id="mode-pill" class="mode-pill">SOLO</span>
   </div>
@@ -431,7 +447,7 @@ function armBackLock() {
   window.addEventListener("popstate", () => {
     if (!backLockOn) return;
     try { history.pushState({ ratdraws: 1 }, "", location.href); } catch (e) {}
-    toast("Back is locked during the game. Use “Leave room” in the lobby to exit.", 3500);
+    toast("Back is locked during the game. Use Leave room in the lobby to exit.", 3500);
   });
   window.addEventListener("beforeunload", (e) => {
     if (!backLockOn || inDiscord) return;
@@ -552,15 +568,18 @@ if (!firebaseOk && inDiscord) showDebug();
 /* Connection status + server clock sync */
 let clockOffset = 0;
 const now = () => Date.now() + clockOffset;
-const connDot = document.getElementById("conn-dot");
-connDot.style.display = "inline-block";
-connDot.title = "Connection (tap to show/hide debug log)";
-connDot.onclick = () => { dbgEl.style.display = dbgEl.style.display === "block" ? "none" : "block"; };
+// Hidden developer toggle: tap the RatDraws logo 3 times quickly to show/hide the debug log
+let brandTaps = 0, brandTapTimer = null;
+document.querySelector(".brand-title").addEventListener("click", () => {
+  brandTaps++;
+  clearTimeout(brandTapTimer);
+  brandTapTimer = setTimeout(() => { brandTaps = 0; }, 900);
+  if (brandTaps >= 3) { brandTaps = 0; dbgEl.style.display = dbgEl.style.display === "block" ? "none" : "block"; }
+});
 let announceSelf = null; // set once we join a multiplayer room
 let connLostTimer = null, wasOffline = false;
 onValue(ref(db, ".info/connected"), (s) => {
   const on = s.val() === true;
-  connDot.classList.toggle("on", on);
   dbg("firebase connected: " + on);
   if (announceSelf) {
     if (!on) {
@@ -568,7 +587,7 @@ onValue(ref(db, ".info/connected"), (s) => {
       connLostTimer = setTimeout(() => { wasOffline = true; toast("Connection lost, reconnecting…", 4000); }, 3500);
     } else {
       clearTimeout(connLostTimer);
-      if (wasOffline) { wasOffline = false; toast("Back online ✓"); }
+      if (wasOffline) { wasOffline = false; toast("Back online"); }
     }
   }
   // After a drop (e.g. phone backgrounded) our player record was removed by onDisconnect: put it back
@@ -739,7 +758,7 @@ function toast(msg, ms = 2800) {
   toastTimer = setTimeout(() => t.classList.remove("show"), ms);
 }
 function fallbackText(isFirst) {
-  return isFirst ? randomPrompt("any") : "A mysterious scene";
+  return isFirst ? randomPrompt(promptCat) : pick(["A mysterious scene", "Something very confusing", "A wild guess", "An unidentified masterpiece", "Total chaos"]);
 }
 let endArmed = false;
 function updateHeaderControls() {
@@ -782,33 +801,70 @@ function hslToHex(h, sat, lig) {
   return "#" + to(f(0)) + to(f(8)) + to(f(4));
 }
 
-function buildColorBar(containerEl, initialColor, onSelectColor) {
+let recentColors = [];
+try { recentColors = (JSON.parse(localStorage.getItem("ratdraws_recent") || "[]") || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 10); } catch (e) {}
+const recentListeners = new Set();
+// New colors go to the front; colors already in the list keep their spot so you can flip between two colors easily
+function pushRecent(hex) {
+  hex = String(hex).toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(hex) || recentColors.includes(hex)) return;
+  recentColors.unshift(hex);
+  recentColors = recentColors.slice(0, 10);
+  try { localStorage.setItem("ratdraws_recent", JSON.stringify(recentColors)); } catch (e) {}
+  recentListeners.forEach((fn) => fn());
+}
+function hexToHsl(hex) {
+  const n = parseInt(hex.replace("#", ""), 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  const l = (max + min) / 2;
+  let h = 0, sat = 0;
+  if (d) {
+    sat = d / (1 - Math.abs(2 * l - 1));
+    if (max === r) h = ((g - b) / d) % 6; else if (max === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+  }
+  return [h, sat * 100, l * 100];
+}
+
+function buildColorBar(containerEl, initialColor, onSelectColor, opts = {}) {
   containerEl.innerHTML = "";
-  let hue = 265, shade = 50;
-  const SAT = 85;
+  let hue = 265, sat = 85, shade = 50, cur = String(initialColor).toLowerCase();
+
+  const main = document.createElement("div");
+  main.className = "cb-main";
 
   const preview = document.createElement("div");
   preview.className = "cs-preview";
-  preview.style.background = initialColor;
+  preview.style.background = cur;
 
   const neutrals = document.createElement("div");
   neutrals.className = "cs-neutrals";
-  const chips = [];
-  [["#18181b", "Black"], ["#8b8a99", "Gray"], ["#ffffff", "White"]].forEach(([c, label], i) => {
+  const neutralBtns = [];
+  [["#18181b", "Black"], ["#8b8a99", "Gray"], ["#ffffff", "White"]].forEach(([c, label]) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "cs-neutral" + (i === 0 ? " active" : "");
+    b.className = "cs-neutral";
+    b.dataset.c = c;
     b.style.background = c;
     b.title = label;
-    b.onclick = () => {
-      chips.forEach((x) => x.classList.remove("active"));
-      b.classList.add("active");
-      preview.style.background = c;
-      onSelectColor(c);
-    };
-    chips.push(b);
+    b.onclick = () => setColor(c);
+    neutralBtns.push(b);
     neutrals.appendChild(b);
   });
+
+  let pickerInput = null, pickerWrap = null;
+  if (opts.picker) {
+    pickerWrap = document.createElement("label");
+    pickerWrap.className = "cs-picker";
+    pickerWrap.title = "Pick any color";
+    pickerInput = document.createElement("input");
+    pickerInput.type = "color";
+    pickerInput.value = /^#[0-9a-f]{6}$/.test(cur) ? cur : "#18181b";
+    pickerInput.oninput = () => setColor(pickerInput.value);
+    pickerInput.onchange = () => { if (opts.recents) pushRecent(pickerInput.value); };
+    pickerWrap.appendChild(pickerInput);
+  }
 
   const hueIn = document.createElement("input");
   hueIn.type = "range"; hueIn.min = 0; hueIn.max = 360; hueIn.value = hue;
@@ -820,29 +876,74 @@ function buildColorBar(containerEl, initialColor, onSelectColor) {
   shadeIn.className = "spectrum";
   shadeIn.title = "Shade";
 
+  const recentRow = document.createElement("div");
+  recentRow.className = "recent-row";
+  recentRow.style.display = "none";
+
   function paintShadeTrack() {
-    shadeIn.style.background = `linear-gradient(90deg,#000,${hslToHex(hue, SAT, 50)},#fff)`;
+    shadeIn.style.background = `linear-gradient(90deg,#000,${hslToHex(hue, sat, 50)},#fff)`;
   }
-  function apply() {
-    chips.forEach((x) => x.classList.remove("active"));
-    const c = hslToHex(hue, SAT, shade);
-    preview.style.background = c;
-    onSelectColor(c);
+  function markActive() {
+    neutralBtns.forEach((b) => b.classList.toggle("active", b.dataset.c === cur));
+    recentRow.querySelectorAll(".cs-recent").forEach((b) => b.classList.toggle("active", b.dataset.c === cur));
   }
+  function emit(c) {
+    cur = c.toLowerCase();
+    preview.style.background = cur;
+    if (pickerInput && /^#[0-9a-f]{6}$/.test(cur)) pickerInput.value = cur;
+    onSelectColor(cur);
+    markActive();
+  }
+  function syncSliders(hex) {
+    const [h, s, l] = hexToHsl(hex);
+    hue = Math.round(h); shade = Math.round(l);
+    if (s >= 8) sat = Math.max(20, Math.round(s)); // keep the color's richness when you nudge a slider
+    hueIn.value = hue; shadeIn.value = shade;
+    paintShadeTrack();
+  }
+  function setColor(hex) { syncSliders(hex); emit(hex); }
+
   hueIn.oninput = () => {
     hue = Number(hueIn.value);
-    // If we were on black/white, nudge to a vivid shade so the hue is visible
+    if (sat < 20) sat = 85;
     if (shade < 8 || shade > 92) { shade = 50; shadeIn.value = 50; }
     paintShadeTrack();
-    apply();
+    emit(hslToHex(hue, sat, shade));
   };
-  shadeIn.oninput = () => { shade = Number(shadeIn.value); apply(); };
+  shadeIn.oninput = () => { shade = Number(shadeIn.value); emit(hslToHex(hue, sat, shade)); };
   paintShadeTrack();
 
-  containerEl.appendChild(preview);
-  containerEl.appendChild(neutrals);
-  containerEl.appendChild(hueIn);
-  containerEl.appendChild(shadeIn);
+  main.appendChild(preview);
+  main.appendChild(neutrals);
+  if (pickerWrap) main.appendChild(pickerWrap);
+  main.appendChild(hueIn);
+  main.appendChild(shadeIn);
+  containerEl.appendChild(main);
+
+  if (opts.recents) {
+    containerEl.appendChild(recentRow);
+    const render = () => {
+      if (!containerEl.isConnected) { recentListeners.delete(render); return; }
+      recentRow.innerHTML = "";
+      recentRow.style.display = recentColors.length ? "flex" : "none";
+      if (!recentColors.length) return;
+      const lab = document.createElement("span");
+      lab.className = "recent-label"; lab.textContent = "Recent";
+      recentRow.appendChild(lab);
+      recentColors.forEach((c) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "cs-recent"; b.dataset.c = c; b.title = c;
+        b.style.background = c;
+        b.onclick = () => setColor(c);
+        recentRow.appendChild(b);
+      });
+      markActive();
+    };
+    recentListeners.add(render);
+    render();
+  }
+  markActive();
+  return { setColor, getColor: () => cur };
 }
 
 /* ---------- Flood fill ---------- */
@@ -850,7 +951,7 @@ function hexToRgba(hex) {
   const num = parseInt(hex.replace("#", ""), 16);
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255, 255];
 }
-function floodFillCanvas(ctx, startX, startY, fillHex) {
+function floodFillCanvas(ctx, startX, startY, fillHex, alpha = 1) {
   const w = ctx.canvas.width, h = ctx.canvas.height;
   const x0 = Math.floor(startX), y0 = Math.floor(startY);
   if (x0 < 0 || x0 >= w || y0 < 0 || y0 >= h) return;
@@ -859,7 +960,10 @@ function floodFillCanvas(ctx, startX, startY, fillHex) {
   const [fr, fg, fb2, fa] = hexToRgba(fillHex);
   const idx0 = (y0 * w + x0) * 4;
   const tr = data[idx0], tg = data[idx0 + 1], tb = data[idx0 + 2], ta = data[idx0 + 3];
-  if (Math.abs(tr - fr) < 8 && Math.abs(tg - fg) < 8 && Math.abs(tb - fb2) < 8 && Math.abs(ta - fa) < 8) return;
+  const A = Math.max(0.05, Math.min(1, alpha));
+  // skip if the result would look the same as what is already there
+  const er = tr + (fr - tr) * A, eg = tg + (fg - tg) * A, eb = tb + (fb2 - tb) * A;
+  if (Math.abs(tr - er) < 6 && Math.abs(tg - eg) < 6 && Math.abs(tb - eb) < 6) return;
   const tol = 38;
   const match = (p) => Math.abs(data[p] - tr) <= tol && Math.abs(data[p + 1] - tg) <= tol && Math.abs(data[p + 2] - tb) <= tol && Math.abs(data[p + 3] - ta) <= tol;
   const visited = new Uint8Array(w * h);
@@ -871,7 +975,13 @@ function floodFillCanvas(ctx, startX, startY, fillHex) {
     const pos = pi * 4;
     if (!match(pos)) continue;
     visited[pi] = 1;
-    data[pos] = fr; data[pos + 1] = fg; data[pos + 2] = fb2; data[pos + 3] = fa;
+    if (A >= 0.995) { data[pos] = fr; data[pos + 1] = fg; data[pos + 2] = fb2; data[pos + 3] = fa; }
+    else {
+      data[pos] = Math.round(data[pos] + (fr - data[pos]) * A);
+      data[pos + 1] = Math.round(data[pos + 1] + (fg - data[pos + 1]) * A);
+      data[pos + 2] = Math.round(data[pos + 2] + (fb2 - data[pos + 2]) * A);
+      data[pos + 3] = 255;
+    }
     if (x > 0) stack.push(x - 1, y);
     if (x < w - 1) stack.push(x + 1, y);
     if (y > 0) stack.push(x, y - 1);
@@ -1018,7 +1128,7 @@ function saveAvSnapshot() {
   avRedo = [];
 }
 saveAvSnapshot();
-buildColorBar(document.getElementById("avatar-color-bar"), avColor, (c) => { avColor = c; updateAvPreviewDot(); });
+buildColorBar(document.getElementById("avatar-color-bar"), avColor, (c) => { avColor = c; updateAvPreviewDot(); }, { picker: true });
 updateAvPreviewDot();
 document.getElementById("av-size-slider").oninput = (e) => { avSize = Number(e.target.value); updateAvPreviewDot(); };
 document.querySelectorAll(".av-tool-btn").forEach((btn) => {
@@ -1226,8 +1336,9 @@ function renderPlayers() {
     }
     const nm = document.createElement("span");
     nm.className = "player-name";
-    nm.textContent = (p.name || "Player") + (!isSoloMode && id === hostId() ? " ★" : "");
+    nm.textContent = p.name || "Player";
     left.appendChild(nm);
+    if (!isSoloMode && id === hostId()) { const ht = document.createElement("span"); ht.className = "host-tag"; ht.textContent = "Host"; left.appendChild(ht); }
     const st = document.createElement("span");
     st.className = "status-dot";
     st.textContent = p.spectator ? "Watching" : (gameState.status === "playing" ? (isDone ? "Ready" : "...") : "In");
@@ -1484,7 +1595,7 @@ function renderLobbyCard(force) {
         </div>
       </div>
       <p class="muted">${players.length} player${players.length === 1 ? "" : "s"}${watchers ? ` · ${watchers} watching` : ""} · ${status}</p>
-      <div class="chip-row" style="flex-wrap:wrap;justify-content:center;"><button id="spec-toggle-btn" type="button" class="secondary">${isSpectator ? "🎨 Join as a player" : "👀 Just watch"}</button><button id="leave-btn" type="button" class="secondary">🚪 Leave room</button></div>
+      <div class="chip-row" style="flex-wrap:wrap;justify-content:center;"><button id="spec-toggle-btn" type="button" class="secondary">${isSpectator ? "Join as a player" : "Just watch"}</button><button id="leave-btn" type="button" class="secondary">Leave room</button></div>
     </div>`;
   document.getElementById("lobby-copy-btn").onclick = async () => {
     const inp = document.getElementById("lobby-link-input");
@@ -1535,7 +1646,7 @@ function renderSpectatorScreen(force) {
   stage.innerHTML = `
     <div class="spectator-wrap">
       <div class="spec-head">
-        <span class="spec-badge">👀 Watching</span>
+        <span class="spec-badge">Watching</span>
         <h3>Round ${round + 1} of ${gameState.totalRounds} · ${round % 2 === 1 ? "Drawing" : "Writing"}</h3>
         <p class="muted">${done} / ${present.length} players ready</p>
         <p class="muted">${isSpectator ? "You're watching this game." : "You joined after this game started. You'll be dealt in next game."}</p>
@@ -1645,7 +1756,7 @@ function startRatRunner(canvas, scoreEl, bestEl) {
     drawRat(RAT_X, base - rat.h, t * 14);
     if (!started || over) {
       ctx.fillStyle = "rgba(233,230,245,.92)"; ctx.font = "700 15px system-ui, sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(over ? `Oof! 🧀 ${cleared} jumped. Tap to retry` : "Tap to start. Jump the cheese!", W / 2, base - 62);
+      ctx.fillText(over ? `Oof! ${cleared} cheese jumped. Tap to retry` : "Tap to start. Jump the cheese!", W / 2, base - 62);
       ctx.textAlign = "start";
     }
   }
@@ -1662,12 +1773,12 @@ function startRatRunner(canvas, scoreEl, bestEl) {
 function renderWaitingScreen() {
   document.getElementById("stage").innerHTML = `
     <div class="prompt-card">
-      <h3>Locked in ✓</h3>
+      <h3>Locked in</h3>
       <p class="muted">Waiting for everyone else to finish...</p>
       <div id="wait-count" class="wait-count"></div>
       <div class="rat-game">
         <canvas id="rat-canvas" class="rat-canvas"></canvas>
-        <div class="rat-hud"><span>🧀 <b id="rat-score">0</b></span><span>Best <b id="rat-best">0</b></span></div>
+        <div class="rat-hud"><span>Cheese <b id="rat-score">0</b></span><span>Best <b id="rat-best">0</b></span></div>
       </div>
       <p class="muted" style="font-size:.78rem;">Rat Runner: tap (or press Space) to jump over the cheese</p>
     </div>`;
@@ -1690,7 +1801,7 @@ function renderWriteRound() {
       <p class="muted">${isFirst ? "Someone else will have to draw it." : "Describe it in a sentence. The next player will draw what you write."}</p>
       ${prevHtml}
       <input id="round-text-input" class="prompt-input" type="text" maxlength="80" placeholder="${isFirst ? "e.g. A space explorer discovering a giant slice of cake" : "What is happening here?"}" autocomplete="off" />
-      ${isFirst ? `<div class="chip-row cat-row" id="prompt-cats">${Object.entries(PROMPT_CATS).map(([k, l]) => `<button type="button" class="chip${k === promptCat ? " active" : ""}" data-cat="${k}">${l}</button>`).join("")}</div><button id="random-prompt-btn" type="button" class="secondary" style="width:100%;">🎲 Surprise me</button>` : ""}
+      ${isFirst ? `<div class="chip-row cat-row" id="prompt-cats">${Object.entries(PROMPT_CATS).map(([k, l]) => `<button type="button" class="chip${k === promptCat ? " active" : ""}" data-cat="${k}">${l}</button>`).join("")}</div><button id="random-prompt-btn" type="button" class="secondary" style="width:100%;">Surprise me</button>` : ""}
       <button id="submit-text-btn" class="mint" style="width:100%;padding:12px;font-size:.96rem;">Submit</button>
     </div>`;
   const inp = document.getElementById("round-text-input");
@@ -1728,7 +1839,7 @@ function renderDrawRound() {
           <canvas id="board" width="1600" height="1040"></canvas>
           <canvas id="board-live" width="1600" height="1040"></canvas>
         </div>
-        <button type="button" id="fit-btn" class="fit-btn secondary" style="display:none;">⤢ Fit</button>
+        <button type="button" id="fit-btn" class="fit-btn secondary" style="display:none;">Fit</button>
       </div>
       <div class="toolbar">
         <div id="board-color-bar" class="color-bar"></div>
@@ -1737,6 +1848,7 @@ function renderDrawRound() {
             <button type="button" class="icon-btn tool-btn active" data-tool="brush" title="Brush"><svg viewBox="0 0 24 24"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg></button>
             <button type="button" class="icon-btn tool-btn" data-tool="bucket" title="Fill"><svg viewBox="0 0 24 24"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg></button>
             <button type="button" class="icon-btn tool-btn" data-tool="eraser" title="Eraser"><svg viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+            <button type="button" class="icon-btn tool-btn" data-tool="picker" title="Pick a color from your drawing"><svg viewBox="0 0 24 24"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button>
           </div>
           <div class="size-slider-wrap" title="Brush size">
             <span class="slider-dot-sm"></span>
@@ -1824,7 +1936,7 @@ function renderDrawRound() {
     dot.style.width = d + "px"; dot.style.height = d + "px";
     dot.style.background = brush.tool === "eraser" ? "#a1a1aa" : brush.color;
     dot.style.opacity = brush.tool === "eraser" ? 1 : brush.opacity;
-    opWrap.classList.toggle("dim", brush.tool !== "brush");
+    opWrap.classList.toggle("dim", brush.tool === "eraser" || brush.tool === "picker");
   }
   function saveSnapshot() {
     undoStack.push({ img: ctx.getImageData(0, 0, canvas.width, canvas.height), ops: [...opHistory] });
@@ -1852,14 +1964,14 @@ function renderDrawRound() {
     live.style.opacity = "1";
   }
 
-  buildColorBar(document.getElementById("board-color-bar"), brush.color, (c) => {
+  const colorUI = buildColorBar(document.getElementById("board-color-bar"), brush.color, (c) => {
     brush.color = c;
-    if (brush.tool === "eraser") {
+    if (brush.tool === "eraser" || brush.tool === "picker") {
       brush.tool = "brush";
       document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b.dataset.tool === "brush"));
     }
     updateDot();
-  });
+  }, { picker: true, recents: true });
   updateDot();
   document.getElementById("board-size-slider").oninput = (e) => { brush.size = Number(e.target.value); savedBrushSize = brush.size; updateDot(); };
   document.getElementById("board-opacity-slider").oninput = (e) => { brush.opacity = Number(e.target.value) / 100; savedOpacity = brush.opacity; updateDot(); };
@@ -1884,9 +1996,23 @@ function renderDrawRound() {
 
   function beginStroke(e) {
     const pos = getCoords(e);
+    if (brush.tool === "picker") {
+      // eyedropper: take the color under your finger from the drawing
+      const px = Math.min(canvas.width - 1, Math.max(0, Math.round(pos.x * BOARD_S)));
+      const py = Math.min(canvas.height - 1, Math.max(0, Math.round(pos.y * BOARD_S)));
+      const d = ctx.getImageData(px, py, 1, 1).data;
+      const hex = "#" + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, "0")).join("");
+      colorUI.setColor(hex);
+      pushRecent(hex);
+      return;
+    }
+    if (brush.tool === "brush" || brush.tool === "bucket") pushRecent(brush.color);
     if (brush.tool === "bucket") {
-      floodFillCanvas(ctx, pos.x * BOARD_S, pos.y * BOARD_S, brush.color);
-      opHistory.push({ t: "f", x: pos.x, y: pos.y, c: brush.color });
+      const fa2 = brush.opacity < 0.995 ? Math.round(brush.opacity * 100) / 100 : 1;
+      floodFillCanvas(ctx, pos.x * BOARD_S, pos.y * BOARD_S, brush.color, fa2);
+      const fop = { t: "f", x: pos.x, y: pos.y, c: brush.color };
+      if (fa2 < 1) fop.a = fa2;
+      opHistory.push(fop);
       saveSnapshot();
       return;
     }
@@ -2121,7 +2247,7 @@ function playDrawingAnimation(canvasEl, barEl, ops, fallbackUrl, onComplete, liv
           if (useLive && op.end) { ctx.save(); ctx.globalAlpha = op.a; ctx.drawImage(liveEl, 0, 0, BOARD_W, BOARD_H); ctx.restore(); clearLive(); }
         } else if (op.t === "q") {
           c.strokeStyle = op.c; c.lineWidth = op.s; c.beginPath(); c.moveTo(op.x0, op.y0); c.quadraticCurveTo(op.cx, op.cy, op.x1, op.y1); c.stroke();
-        } else if (op.t === "f") floodFillCanvas(ctx, op.x * BOARD_S, op.y * BOARD_S, op.c);
+        } else if (op.t === "f") floodFillCanvas(ctx, op.x * BOARD_S, op.y * BOARD_S, op.c, op.a || 1);
         else if (op.t === "c") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, BOARD_W, BOARD_H); }
       }
     } catch (e) { dbg("replay error: " + e.message); drawFinished(); return; }
@@ -2260,8 +2386,8 @@ function renderRevealBar() {
       <div class="reveal-progress">Album ${bookIdx + 1}/${order.length}${chain.length ? ` · Step ${visibleCount}/${chain.length}` : ""}</div>
       ${host
         ? `<div class="reveal-btns">
-             <button type="button" id="reveal-back-btn" class="secondary" ${backDisabled ? "disabled" : ""}>◀ Back</button>
-             <button type="button" id="reveal-next-btn" class="mint reveal-next">${nextLabel} ▶</button>
+             <button type="button" id="reveal-back-btn" class="secondary" ${backDisabled ? "disabled" : ""}>Back</button>
+             <button type="button" id="reveal-next-btn" class="mint reveal-next">${nextLabel}</button>
              <button type="button" id="toggle-auto-btn" class="${autoMode ? "butter" : "secondary"}" title="Advance automatically">Auto: ${autoMode ? "On" : "Off"}</button>
            </div>`
         : `<div class="reveal-wait">${isSpectator ? "You're watching. " : ""}The host controls the reveal</div>`}
@@ -2313,7 +2439,7 @@ function renderRevealStage() {
             ${safeImg(author.avatar) ? `<img src="${author.avatar}" alt="" />` : ""}
             <span>${esc(author.name)} ${isDraw ? "drew" : (i === 0 ? "wrote" : "guessed")}</span>
           </div>
-          ${isDraw ? `<div style="display:flex;gap:6px;">${isLatest ? `<button type="button" class="dl-mini-btn" data-replay="1">↻ Replay</button>` : ""}<button type="button" class="dl-mini-btn" data-step-idx="${i}">Share / Save</button></div>` : ""}
+          ${isDraw ? `<div style="display:flex;gap:6px;">${isLatest ? `<button type="button" class="dl-mini-btn" data-replay="1">Replay</button>` : ""}<button type="button" class="dl-mini-btn" data-step-idx="${i}">Share / Save</button></div>` : ""}
         </div>
         ${isDraw
           ? (isLatest && animateLatest
@@ -2370,7 +2496,7 @@ function renderRevealStage() {
   }
 }
 
-// Keyboard: → / Space = next, ← = back (host, desktop)
+// Keyboard: Right arrow / Space = next, Left arrow = back (host, desktop)
 window.addEventListener("keydown", (e) => {
   if (gameState.status !== "reveal" || !isHost()) return;
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
@@ -2381,6 +2507,8 @@ window.addEventListener("keydown", (e) => {
 
 /* ---------- Votes (thumbs up / down on every drawing) ---------- */
 let votesMap = {}, unsubVotes = null;
+const THUMB_UP = '<svg viewBox="0 0 24 24"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>';
+const THUMB_DOWN = '<svg viewBox="0 0 24 24"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>';
 const voteKeyOf = (item) => `${item._r}_${item.authorId}`;
 function voteTotals(key) {
   const m = votesMap[key] || {};
@@ -2390,8 +2518,8 @@ function voteTotals(key) {
 }
 function voteBarHtml(item) {
   return `<div class="vote-bar" data-vote-key="${esc(voteKeyOf(item))}" data-author="${esc(item.authorId)}">
-    <button type="button" class="vote-btn up" data-v="1">👍 <span class="vc">0</span></button>
-    <button type="button" class="vote-btn down" data-v="-1">👎 <span class="vc">0</span></button>
+    <button type="button" class="vote-btn up" data-v="1" aria-label="Thumbs up">${THUMB_UP}<span class="vc">0</span></button>
+    <button type="button" class="vote-btn down" data-v="-1" aria-label="Thumbs down">${THUMB_DOWN}<span class="vc">0</span></button>
   </div>`;
 }
 function updateVoteUI(root = document) {
@@ -2448,24 +2576,24 @@ function renderResultsStage(force) {
       <div class="res-by">${who} <span class="muted">· ${album}'s album</span></div>
       ${voteBarHtml(d)}</div>`;
   };
-  const medals = ["🥇", "🥈", "🥉"];
+  const medals = ["1st", "2nd", "3rd"];
   const host = isHost();
   stage.innerHTML = `
     <div class="results-wrap">
       <div class="results-head">
-        <h3>That's a wrap! 🎉</h3>
-        <p class="muted">Give your favorites a 👍, and roast the wild ones with a 👎. Tap a drawing to zoom.</p>
+        <h3>That's a wrap!</h3>
+        <p class="muted">Give your favorites a thumbs up, and roast the wild ones with a thumbs down. Tap a drawing to zoom.</p>
       </div>
-      ${best.length ? `<div class="res-section">🏆 Crowd favorites</div><div class="res-grid">${best.map((d, i) => card(d, medals[i], "gold")).join("")}</div>` : ""}
-      ${worst.length ? `<div class="res-section">😬 Roast corner</div><div class="res-grid">${worst.map((d) => card(d, "🥔", "roast")).join("")}</div>` : ""}
+      ${best.length ? `<div class="res-section">Crowd favorites</div><div class="res-grid">${best.map((d, i) => card(d, medals[i], "gold")).join("")}</div>` : ""}
+      ${worst.length ? `<div class="res-section">Roast corner</div><div class="res-grid">${worst.map((d) => card(d, "Roast", "roast")).join("")}</div>` : ""}
       <div class="res-section">All drawings (${all.length})</div>
       <div class="res-grid">${ranked.map((d) => card(d, "", "")).join("")}</div>
       <div class="reveal-bar">
         <div class="reveal-progress">Votes are live: scores update as friends vote</div>
         <div class="reveal-btns">
-          <button type="button" id="res-rerank-btn" class="secondary">↻ Re-rank</button>
+          <button type="button" id="res-rerank-btn" class="secondary">Re-rank</button>
           ${host
-            ? `<button type="button" id="res-lobby-btn" class="mint reveal-next">${isSoloMode ? "Play again" : "Back to lobby"} ▶</button>`
+            ? `<button type="button" id="res-lobby-btn" class="mint reveal-next">${isSoloMode ? "Play again" : "Back to lobby"}</button>`
             : `<span class="reveal-wait">The host takes everyone back to the lobby</span>`}
         </div>
       </div>
