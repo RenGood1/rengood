@@ -299,6 +299,17 @@ html,body{height:var(--app-h,100dvh)}
 .vote-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .vote-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:360px){.cs-picker{flex-basis:26px;width:26px;height:26px}}
+
+/* ===== v8: live spectator view + voice ===== */
+.spectator-wrap.wide{max-width:1100px}
+.live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;width:100%}
+.live-card{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.live-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.live-name{font-weight:700;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-status{font-size:.7rem;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--text-muted);flex-shrink:0}
+.live-status.done{background:rgba(142,224,189,.18);color:var(--mint)}
+.live-canvas{width:100%;aspect-ratio:800/520;background:#fff;border-radius:10px;display:block;cursor:zoom-in}
+.live-prompt{font-size:.78rem;color:var(--butter);text-align:center;font-weight:600;line-height:1.3}
 </style>
 </head>
 <body>
@@ -787,6 +798,7 @@ let advancedKey = "";
 
 function clearRevealTimers() {
   replayToken++;
+  stopSpeech();
   if (activeReplayAnimId) { cancelAnimationFrame(activeReplayAnimId); activeReplayAnimId = null; }
   if (activeAutoRevealTimer) { clearTimeout(activeAutoRevealTimer); activeAutoRevealTimer = null; }
 }
@@ -1525,6 +1537,7 @@ function advanceToNextRound() {
 
 /* ---------- Round UI ---------- */
 function syncUiFromGameState() {
+  if (!(gameState.status === "playing" && !inGame())) stopLiveWatch();
   renderPlayers();
   updateHeaderControls();
   const badge = document.getElementById("round-badge");
@@ -1625,8 +1638,207 @@ function renderLobbyCard(force) {
   };
 }
 
-let specKey = "";
+/* ---------- Live drawing view for spectators ---------- */
+const LIVE_DELAY = 3000; // spectators see drawings ~3s behind, in order
+let liveWatch = null;
+
+function drawStrokeOps(c, op) {
+  const P = op.p;
+  if (!P || P.length < 2) return;
+  c.fillStyle = op.c; c.beginPath(); c.arc(P[0], P[1], op.s / 2, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = op.c; c.lineWidth = op.s;
+  let lx = P[0], ly = P[1], mx = P[0], my = P[1];
+  for (let i = 2; i + 1 < P.length; i += 2) {
+    const x = P[i], y = P[i + 1], nx = (lx + x) / 2, ny = (ly + y) / 2;
+    c.beginPath(); c.moveTo(mx, my); c.quadraticCurveTo(lx, ly, nx, ny); c.stroke();
+    mx = nx; my = ny; lx = x; ly = y;
+  }
+  c.beginPath(); c.moveTo(mx, my); c.lineTo(lx, ly); c.stroke();
+}
+function strokeTail(P) {
+  let lx = P[0], ly = P[1], mx = P[0], my = P[1];
+  for (let i = 2; i + 1 < P.length; i += 2) {
+    const x = P[i], y = P[i + 1];
+    mx = (lx + x) / 2; my = (ly + y) / 2; lx = x; ly = y;
+  }
+  return { lx, ly, mx, my };
+}
+// Paint a full list of ops instantly (transparent strokes are merged on a temp layer, like when drawing)
+function paintOps(ctx, tmp, ops, S) {
+  const tctx = tmp.getContext("2d");
+  ctx.setTransform(S, 0, 0, S, 0, 0); ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+  tctx.setTransform(S, 0, 0, S, 0, 0); tctx.lineCap = "round"; tctx.lineJoin = "round";
+  for (const op of ops) {
+    if (op.t === "p") {
+      if (op.a && op.a < 1) {
+        tctx.save(); tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, tmp.width, tmp.height); tctx.restore();
+        drawStrokeOps(tctx, op);
+        ctx.save(); ctx.globalAlpha = op.a; ctx.drawImage(tmp, 0, 0, BOARD_W, BOARD_H); ctx.restore();
+      } else drawStrokeOps(ctx, op);
+    } else if (op.t === "f") floodFillCanvas(ctx, op.x * S, op.y * S, op.c, op.a || 1);
+    else if (op.t === "c") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, BOARD_W, BOARD_H); }
+  }
+}
+
+function stopLiveWatch() {
+  if (!liveWatch) return;
+  liveWatch.unsubs.forEach((u) => { try { u && u(); } catch (e) {} });
+  clearInterval(liveWatch.timer);
+  liveWatch = null;
+}
+function startLiveWatch() {
+  const round = gameState.round, gid = gameState.gameId;
+  const key = `${gid}_${round}`;
+  if (liveWatch && liveWatch.key === key) return;
+  stopLiveWatch();
+  const tmp = document.createElement("canvas");
+  tmp.width = BOARD_W; tmp.height = BOARD_H;
+  liveWatch = { key, drawers: {}, unsubs: [], timer: null, tmp };
+  (gameState.order || []).forEach((id) => {
+    liveWatch.drawers[id] = { id, ops: [], queue: [], lastSeq: -1, cur: null, canvas: null, ctx: null };
+  });
+  Object.keys(liveWatch.drawers).forEach((id) => {
+    const unsub = onValue(ref(db, `rooms/${activeRoomId}/games/${gid}/live/${round}/${id}`), (snap) => {
+      if (!liveWatch || liveWatch.key !== key) return;
+      const val = snap.val();
+      if (!val) return;
+      const d = liveWatch.drawers[id];
+      let ev;
+      while ((ev = val[d.lastSeq + 1]) != null) { d.lastSeq++; d.queue.push(ev); }
+    });
+    liveWatch.unsubs.push(unsub);
+  });
+  liveWatch.timer = setInterval(() => {
+    if (!liveWatch) return;
+    const t = now();
+    Object.values(liveWatch.drawers).forEach((d) => {
+      if (!d.ctx) return;
+      while (d.queue.length && (d.queue[0].ts || 0) + LIVE_DELAY <= t) {
+        try { applyLiveEvent(d, d.queue.shift()); } catch (e) { dbg("live event error: " + e.message); }
+      }
+    });
+  }, 100);
+}
+function applyLiveEvent(d, ev) {
+  const c = d.ctx;
+  if (!c || !liveWatch) return;
+  const repaint = () => paintOps(c, liveWatch.tmp, d.ops, 1);
+  const seg = (st, x0, y0, cx, cy, x1, y1) => {
+    c.save(); if (st.a && st.a < 1) c.globalAlpha = st.a;
+    c.strokeStyle = st.c; c.lineWidth = st.s;
+    c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, x1, y1); c.stroke(); c.restore();
+  };
+  switch (ev.t) {
+    case "s": {
+      d.ops = ev.ops ? [...ev.ops] : []; d.cur = null; repaint();
+      if (ev.open && d.ops.length) { const st = d.ops[d.ops.length - 1]; if (st.t === "p" && st.p) d.cur = { st, ...strokeTail(st.p) }; }
+      break;
+    }
+    case "b": {
+      const st = { t: "p", c: ev.c, s: ev.s, p: [ev.x, ev.y] };
+      if (ev.a) st.a = ev.a;
+      d.ops.push(st);
+      d.cur = { st, lx: ev.x, ly: ev.y, mx: ev.x, my: ev.y };
+      c.save(); if (st.a) c.globalAlpha = st.a;
+      c.fillStyle = st.c; c.beginPath(); c.arc(ev.x, ev.y, st.s / 2, 0, Math.PI * 2); c.fill(); c.restore();
+      break;
+    }
+    case "m": {
+      const cur = d.cur;
+      if (!cur || !ev.p) break;
+      for (let i = 0; i + 1 < ev.p.length; i += 2) {
+        const x = ev.p[i], y = ev.p[i + 1];
+        cur.st.p.push(x, y);
+        const nx = (cur.lx + x) / 2, ny = (cur.ly + y) / 2;
+        seg(cur.st, cur.mx, cur.my, cur.lx, cur.ly, nx, ny);
+        cur.mx = nx; cur.my = ny; cur.lx = x; cur.ly = y;
+      }
+      break;
+    }
+    case "e": {
+      const cur = d.cur;
+      if (cur) {
+        c.save(); if (cur.st.a) c.globalAlpha = cur.st.a;
+        c.strokeStyle = cur.st.c; c.lineWidth = cur.st.s;
+        c.beginPath(); c.moveTo(cur.mx, cur.my); c.lineTo(cur.lx, cur.ly); c.stroke(); c.restore();
+        if (cur.st.a && cur.st.a < 1) repaint(); // merge transparent strokes cleanly
+      }
+      d.cur = null;
+      break;
+    }
+    case "f": {
+      const op = { t: "f", x: ev.x, y: ev.y, c: ev.c };
+      if (ev.a) op.a = ev.a;
+      d.ops.push(op); floodFillCanvas(c, ev.x, ev.y, ev.c, ev.a || 1);
+      break;
+    }
+    case "c": d.ops.push({ t: "c" }); c.fillStyle = "#fff"; c.fillRect(0, 0, BOARD_W, BOARD_H); break;
+    case "u": case "x": d.ops.pop(); d.cur = null; repaint(); break;
+    case "v": if (ev.op) { d.ops.push(ev.op); repaint(); } break;
+  }
+}
+
+function updateLiveStatus() {
+  const subs = submissionsMap[gameState.round] || {};
+  const present = (gameState.order || []).filter((id) => playersMap[id]);
+  const done = present.filter((id) => subs[id]).length;
+  const head = document.getElementById("live-ready");
+  if (head) head.textContent = `${done} / ${present.length} players done`;
+  document.querySelectorAll(".live-card").forEach((card) => {
+    const id = card.dataset.id, st = card.querySelector(".live-status");
+    const isDone = Boolean(subs[id]);
+    st.textContent = !playersMap[id] ? "Left" : (isDone ? "Done" : "Drawing");
+    st.classList.toggle("done", isDone);
+  });
+}
+function renderSpectatorLive(force) {
+  const stage = document.getElementById("stage");
+  const round = gameState.round, order = gameState.order || [];
+  const key = `${gameState.gameId}_${round}`;
+  let grid = stage.querySelector(".live-grid");
+  if (force || !grid || grid.dataset.key !== key) {
+    stopLiveWatch();
+    startLiveWatch();
+    const cards = order.map((id, idx) => {
+      const name = esc(playersMap[id]?.name || "Player");
+      const prompt = submissionsMap[round - 1]?.[order[(idx + 1) % order.length]]?.content || "";
+      return `<div class="live-card" data-id="${esc(id)}">
+        <div class="live-top"><span class="live-name">${name}</span><span class="live-status">Drawing</span></div>
+        <canvas class="live-canvas" width="${BOARD_W}" height="${BOARD_H}"></canvas>
+        ${prompt ? `<div class="live-prompt">Drawing: "${esc(prompt)}"</div>` : ""}
+      </div>`;
+    }).join("");
+    stage.innerHTML = `
+      <div class="spectator-wrap wide">
+        <div class="spec-head">
+          <span class="spec-badge">Watching live</span>
+          <h3>Round ${round + 1} of ${gameState.totalRounds} · Drawing</h3>
+          <p class="muted" id="live-ready"></p>
+          <p class="muted">The live view runs a few seconds behind. Tap a canvas to zoom.</p>
+        </div>
+        <div class="live-grid" data-key="${key}">${cards}</div>
+      </div>`;
+    grid = stage.querySelector(".live-grid");
+    grid.querySelectorAll(".live-card").forEach((card) => {
+      const d = liveWatch && liveWatch.drawers[card.dataset.id];
+      if (!d) return;
+      d.canvas = card.querySelector("canvas");
+      d.ctx = d.canvas.getContext("2d");
+      paintOps(d.ctx, liveWatch.tmp, d.ops, 1);
+      d.canvas.onclick = () => openLightbox(d.canvas.toDataURL("image/png"));
+    });
+  }
+  updateLiveStatus();
+}
 function renderSpectatorScreen(force) {
+  if (gameState.round % 2 === 1 && !isSoloMode && firebaseOk) { renderSpectatorLive(force); return; }
+  stopLiveWatch();
+  renderSpectatorGallery(force);
+}
+
+let specKey = "";
+function renderSpectatorGallery(force) {
   const stage = document.getElementById("stage");
   const round = gameState.round;
   const order = gameState.order || [];
@@ -1950,14 +2162,58 @@ function renderDrawRound() {
       redoStack.push(undoStack.pop());
       const p = undoStack[undoStack.length - 1];
       ctx.putImageData(p.img, 0, 0); opHistory = [...p.ops];
+      liveSend({ t: "u" });
     }
   }
   function redoStroke() {
     if (drawing || !redoStack.length) return;
     const n = redoStack.pop(); undoStack.push(n);
     ctx.putImageData(n.img, 0, 0); opHistory = [...n.ops];
+    liveSend({ t: "v", op: opHistory[opHistory.length - 1] });
   }
   activeReplayRecorder = () => opHistory;
+
+  /* ----- live feed for spectators (only written while someone is watching) ----- */
+  const roundAtStart = gameState.round, gameAtStart = gameState.gameId;
+  let liveSeq = 0, liveSynced = false, liveBuf = [], liveFlushTimer = null;
+  const watchersPresent = () => !isSoloMode && Object.keys(playersMap).some((id) => id !== myId && !(gameState.order || []).includes(id));
+  const liveEnabled = () => firebaseOk && !isSoloMode && gameState.status === "playing" && gameState.round === roundAtStart && gameState.gameId === gameAtStart && watchersPresent();
+  function liveWrite(ev) {
+    ev.ts = now();
+    set(ref(db, `rooms/${activeRoomId}/games/${gameAtStart}/live/${roundAtStart}/${myId}/${liveSeq++}`), ev).catch(() => {});
+  }
+  function liveSyncNow() {
+    const ops = prepareOps(opHistory);
+    const ev = { t: "s", open: Boolean(drawing) };
+    if (ops && ops.length) ev.ops = ops;
+    liveWrite(ev);
+    liveSynced = true;
+  }
+  function liveFlush() {
+    clearTimeout(liveFlushTimer); liveFlushTimer = null;
+    if (!liveBuf.length) return;
+    const pts = liveBuf; liveBuf = [];
+    if (liveSynced && liveEnabled()) liveWrite({ t: "m", p: pts });
+  }
+  function liveSend(ev) {
+    if (!liveEnabled()) { liveSynced = false; liveBuf = []; return; }
+    if (!liveSynced) { liveBuf = []; liveSyncNow(); return; } // a full snapshot already contains this change
+    liveWrite(ev);
+  }
+  function liveQueuePoint(x, y) {
+    if (!liveEnabled()) { liveSynced = false; liveBuf = []; return; }
+    if (!liveSynced) { liveSyncNow(); return; }
+    liveBuf.push(x, y);
+    if (!liveFlushTimer) liveFlushTimer = setTimeout(liveFlush, 300);
+  }
+  const liveTimer = setInterval(() => {
+    if (!document.getElementById("board")) { clearInterval(liveTimer); liveFlush(); return; }
+    if (!liveEnabled()) liveSynced = false;
+    else if (!liveSynced) liveSyncNow(); // someone started watching mid-round
+  }, 1500);
+  if (firebaseOk && !isSoloMode && gameState.round >= 3) {
+    set(ref(db, `rooms/${activeRoomId}/games/${gameAtStart}/live/${roundAtStart - 2}/${myId}`), null).catch(() => {}); // tidy up my previous drawing round
+  }
 
   function clearLive() {
     lctx.save(); lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, live.width, live.height); lctx.restore();
@@ -2013,6 +2269,7 @@ function renderDrawRound() {
       const fop = { t: "f", x: pos.x, y: pos.y, c: brush.color };
       if (fa2 < 1) fop.a = fa2;
       opHistory.push(fop);
+      liveSend(Object.assign({ t: "f", x: pos.x, y: pos.y, c: brush.color }, fa2 < 1 ? { a: fa2 } : {}));
       saveSnapshot();
       return;
     }
@@ -2028,6 +2285,7 @@ function renderDrawRound() {
     curStroke = { t: "p", c: col, s: brush.size, p: [pos.x, pos.y] };
     if (useLive) curStroke.a = Math.round(brush.opacity * 100) / 100;
     opHistory.push(curStroke);
+    liveSend(Object.assign({ t: "b", c: col, s: brush.size, x: pos.x, y: pos.y }, curStroke.a ? { a: curStroke.a } : {}));
   }
   function addPoint(pos) {
     if (Math.abs(pos.x - last.x) < 0.8 && Math.abs(pos.y - last.y) < 0.8) return;
@@ -2036,6 +2294,7 @@ function renderDrawRound() {
     c.strokeStyle = strokeColor(); c.lineWidth = brush.size;
     c.beginPath(); c.moveTo(lastMid.x, lastMid.y); c.quadraticCurveTo(last.x, last.y, mid.x, mid.y); c.stroke();
     if (curStroke) curStroke.p.push(pos.x, pos.y);
+    liveQueuePoint(pos.x, pos.y);
     lastMid = mid; last = pos;
   }
   function commitLive(alpha) {
@@ -2049,6 +2308,7 @@ function renderDrawRound() {
     c.beginPath(); c.moveTo(lastMid.x, lastMid.y); c.lineTo(last.x, last.y); c.stroke();
     if (useLive) commitLive(curStroke && curStroke.a ? curStroke.a : brush.opacity);
     drawing = false; activePointer = null; curStroke = null; useLive = false;
+    liveFlush(); liveSend({ t: "e" });
     saveSnapshot();
   }
   // a second finger landed: throw the half-drawn stroke away and treat it as a pan/zoom gesture
@@ -2058,6 +2318,7 @@ function renderDrawRound() {
     clearLive();
     const snap = undoStack[undoStack.length - 1];
     ctx.putImageData(snap.img, 0, 0); opHistory = [...snap.ops];
+    liveBuf = []; liveSend({ t: "x" });
   }
   activeFinalize = () => { if (drawing) endStroke(null); };
 
@@ -2137,6 +2398,7 @@ function renderDrawRound() {
     if (drawing) return;
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, BOARD_W, BOARD_H);
     opHistory.push({ t: "c" });
+    liveSend({ t: "c" });
     saveSnapshot();
   };
   document.getElementById("submit-draw-btn").onclick = () => {
@@ -2362,11 +2624,69 @@ function revealBack() {
   else if (bookIdx > 0) revealSet({ revealBookIdx: bookIdx - 1, revealStepIdx: Math.max(1, getChainFor(order[bookIdx - 1]).length) });
 }
 
+/* ---------- Voice: reads text steps aloud in Auto mode ---------- */
+const speechOK = "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+let voiceEnabled = true;
+try { voiceEnabled = localStorage.getItem("ratdraws_voice") !== "off"; } catch (e) {}
+let spokenKey = "", revealSpeaking = false, speechSafety = null, curUtter = null;
+function stopSpeech() {
+  revealSpeaking = false;
+  clearTimeout(speechSafety);
+  if (curUtter) { curUtter.onend = null; curUtter.onerror = null; curUtter = null; }
+  if (speechOK) { try { speechSynthesis.cancel(); } catch (e) {} }
+}
+function speakText(text, onDone) {
+  let finished = false;
+  const done = () => { if (finished) return; finished = true; clearTimeout(speechSafety); onDone && onDone(); };
+  try {
+    if (curUtter) { curUtter.onend = null; curUtter.onerror = null; curUtter = null; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1; u.pitch = 1.05; u.lang = navigator.language || "en-US";
+    u.onend = done; u.onerror = done;
+    curUtter = u;
+    speechSynthesis.speak(u);
+    speechSafety = setTimeout(done, Math.max(4000, text.length * 110 + 2500)); // in case the browser never fires "end"
+  } catch (e) { done(); }
+}
+// Some browsers (iOS) only allow speech after a tap, so "unlock" it on the first touch
+window.addEventListener("pointerdown", () => {
+  if (!speechOK) return;
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+}, { once: true });
+
+const revealStepKey = () => (revealCtx ? `${gameState.gameId}_${revealCtx.bookIdx}_${revealCtx.visibleCount}` : "");
+function stepSpeechLine(item, idx) {
+  const name = playersMap[item.authorId]?.name || "Someone";
+  return `${name} ${idx === 0 ? "wrote" : "guessed"}: ${item.content}`;
+}
+function scheduleAdvance(ms) {
+  if (activeAutoRevealTimer) { clearTimeout(activeAutoRevealTimer); activeAutoRevealTimer = null; }
+  if (!isHost() || gameState.autoReveal !== true || gameState.status !== "reveal") return;
+  activeAutoRevealTimer = setTimeout(revealForward, ms);
+}
 function maybeScheduleAuto() {
   if (activeAutoRevealTimer) { clearTimeout(activeAutoRevealTimer); activeAutoRevealTimer = null; }
-  if (!revealCtx || !isHost() || gameState.autoReveal !== true || revealAnimating || gameState.status !== "reveal") return;
-  const latest = revealCtx.chain[revealCtx.visibleCount - 1];
-  activeAutoRevealTimer = setTimeout(revealForward, latest && latest.type === "draw" ? 7000 : 5500);
+  if (!revealCtx || gameState.status !== "reveal") return;
+  if (gameState.autoReveal !== true) { stopSpeech(); return; }
+  if (revealAnimating) return;
+  const idx = revealCtx.visibleCount - 1;
+  const latest = revealCtx.chain[idx];
+  const key = revealStepKey();
+  if (speechOK && voiceEnabled && latest && latest.type !== "draw") {
+    if (spokenKey !== key) {
+      spokenKey = key; revealSpeaking = true;
+      // everyone's device reads the step; the host moves on after it finishes
+      speakText(stepSpeechLine(latest, idx), () => {
+        if (revealStepKey() !== key) return;
+        revealSpeaking = false;
+        scheduleAdvance(2200);
+      });
+      return;
+    }
+    if (revealSpeaking) return;
+  }
+  scheduleAdvance(latest && latest.type === "draw" ? 7000 : 5500);
 }
 
 // Only the control bar is redrawn when host / auto changes, so a running animation is never interrupted
@@ -2376,11 +2696,14 @@ function renderRevealBar() {
   const { order, bookIdx, chain, visibleCount } = revealCtx;
   const host = isHost();
   const autoMode = gameState.autoReveal === true;
-  const barKey = `${host}_${autoMode}_${bookIdx}_${visibleCount}_${chain.length}`;
+  const barKey = `${host}_${autoMode}_${bookIdx}_${visibleCount}_${chain.length}_${voiceEnabled}`;
   if (slot.dataset.key === barKey) return;
   slot.dataset.key = barKey;
   const nextLabel = visibleCount < chain.length ? "Next" : (bookIdx + 1 < order.length ? "Next album" : "See results");
   const backDisabled = bookIdx === 0 && visibleCount <= 1;
+  const voiceBtn = speechOK
+    ? `<button type="button" id="voice-btn" class="${voiceEnabled ? "butter" : "secondary"}" title="In Auto mode, read the prompts and guesses out loud">Voice: ${voiceEnabled ? "On" : "Off"}</button>`
+    : "";
   slot.innerHTML = `
     <div class="reveal-bar">
       <div class="reveal-progress">Album ${bookIdx + 1}/${order.length}${chain.length ? ` · Step ${visibleCount}/${chain.length}` : ""}</div>
@@ -2389,14 +2712,23 @@ function renderRevealBar() {
              <button type="button" id="reveal-back-btn" class="secondary" ${backDisabled ? "disabled" : ""}>Back</button>
              <button type="button" id="reveal-next-btn" class="mint reveal-next">${nextLabel}</button>
              <button type="button" id="toggle-auto-btn" class="${autoMode ? "butter" : "secondary"}" title="Advance automatically">Auto: ${autoMode ? "On" : "Off"}</button>
+             ${voiceBtn}
            </div>`
-        : `<div class="reveal-wait">${isSpectator ? "You're watching. " : ""}The host controls the reveal</div>`}
+        : `<div class="reveal-btns"><span class="reveal-wait">${isSpectator ? "You're watching. " : ""}The host controls the reveal</span>${voiceBtn}</div>`}
     </div>`;
   if (host) {
     document.getElementById("reveal-next-btn").onclick = () => { clearRevealTimers(); revealAnimating = false; revealForward(); };
     document.getElementById("reveal-back-btn").onclick = () => { clearRevealTimers(); revealAnimating = false; revealBack(); };
     document.getElementById("toggle-auto-btn").onclick = () => revealSet({ autoReveal: !autoMode });
   }
+  const vb = document.getElementById("voice-btn");
+  if (vb) vb.onclick = () => {
+    voiceEnabled = !voiceEnabled;
+    try { localStorage.setItem("ratdraws_voice", voiceEnabled ? "on" : "off"); } catch (e) {}
+    if (!voiceEnabled) stopSpeech();
+    slot.dataset.key = "";
+    renderRevealBar();
+  };
   maybeScheduleAuto();
 }
 
