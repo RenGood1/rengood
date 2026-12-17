@@ -310,6 +310,17 @@ html,body{height:var(--app-h,100dvh)}
 .live-status.done{background:rgba(142,224,189,.18);color:var(--mint)}
 .live-canvas{width:100%;aspect-ratio:800/520;background:#fff;border-radius:10px;display:block;cursor:zoom-in}
 .live-prompt{font-size:.78rem;color:var(--butter);text-align:center;font-weight:600;line-height:1.3}
+
+/* ===== v9: inline zoom, share actions ===== */
+.zoom-box{position:relative;width:100%;height:clamp(160px,calc(var(--app-h,100dvh)*.4),420px);background:#fff;border-radius:14px;border:1px solid var(--border-strong);overflow:hidden;touch-action:none;cursor:zoom-in;flex-shrink:0}
+.zoom-box img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;transform-origin:0 0;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;pointer-events:none;will-change:transform}
+.zoom-ctrls{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;z-index:3}
+.zoom-ctrls .icon-btn{background:rgba(26,24,48,.85);color:#fff;font-size:1.2rem;font-weight:800;border-color:rgba(255,255,255,.2)}
+.share-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.res-actions{display:flex;gap:6px}
+.res-actions button{flex:1;font-size:.76rem;padding:6px 8px}
+.album-list{display:flex;flex-direction:column;gap:8px}
+.album-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:14px;padding:9px 12px}
 </style>
 </head>
 <body>
@@ -341,7 +352,9 @@ html,body{height:var(--app-h,100dvh)}
       <input id="share-link-input" class="share-link-input" type="text" readonly value="" />
       <button id="copy-link-btn" class="mint" style="white-space:nowrap;">Copy Link</button>
     </div>
-    <div class="join-actions">
+    <div class="share-actions">
+      <button id="copy-img-btn" class="secondary" style="padding:10px;">Copy Image</button>
+      <button id="download-img-btn" class="secondary" style="padding:10px;">Download</button>
       <button id="discord-share-btn" style="padding:10px;">Share in Discord</button>
       <button id="close-share-btn" class="secondary" style="padding:10px;">Close</button>
     </div>
@@ -654,7 +667,8 @@ function randomPrompt(cat, avoid) {
 }
 
 /* ---------- Viewer mode (?view=...) ---------- */
-const sharedViewId = params.get("view");
+const customIdParam = params.get("custom_id") || (discordSdk && discordSdk.customId) || "";
+const sharedViewId = params.get("view") || (/^art_/.test(customIdParam) ? customIdParam : "");
 if (sharedViewId) {
   document.getElementById("join-overlay").style.display = "none";
   document.getElementById("viewer-overlay").style.display = "flex";
@@ -669,13 +683,17 @@ if (sharedViewId) {
     document.getElementById("viewer-title").textContent = data.title || "RatDraws Artwork";
     if (safeImg(data.image)) document.getElementById("viewer-img").src = data.image;
     document.getElementById("viewer-dl-btn").onclick = () => {
+      if (inDiscord) { openExternal(`https://rengood.com/RatDraws/?view=${sharedViewId}`); return; }
       const a = document.createElement("a");
       a.href = data.image;
       a.download = `${(data.title || "ratdraws").replace(/[^a-z0-9_-]/gi, "_").toLowerCase()}.jpg`;
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
     };
   });
-  document.getElementById("viewer-play-btn").onclick = () => { window.location.href = "https://rengood.com/RatDraws/"; };
+  document.getElementById("viewer-play-btn").onclick = () => {
+    if (inDiscord) { document.getElementById("viewer-overlay").style.display = "none"; document.getElementById("join-overlay").style.display = "flex"; }
+    else window.location.href = "https://rengood.com/RatDraws/";
+  };
 }
 
 function enableInputShortcuts(el) {
@@ -1017,69 +1035,145 @@ async function dataUrlToPngBlob(dataUrl) {
   });
 }
 
+function openExternal(url) {
+  if (discordSdk) discordSdk.commands.openExternalLink({ url }).catch(() => { try { window.open(url, "_blank"); } catch (e) {} });
+  else window.open(url, "_blank", "noopener");
+}
+function triggerDownload(dataUrl, title) {
+  const a = document.createElement("a");
+  a.href = dataUrl;
+  a.download = `${title.replace(/[^a-z0-9_-]/gi, "_").toLowerCase()}.jpg`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+async function copyImage(dataUrl) {
+  if (!(navigator.clipboard && window.ClipboardItem)) return false;
+  try {
+    const p = dataUrlToPngBlob(dataUrl).then((bl) => { if (!bl) throw new Error("no blob"); return bl; });
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": p })]);
+    return true;
+  } catch (e) { return false; }
+}
+// Quick download. Discord activities can't save files directly, so there it goes through the share window
+function downloadImage(dataUrl, title) {
+  if (inDiscord) { shareOrSaveImage(dataUrl, title); return; }
+  try { triggerDownload(dataUrl, title); toast("Saved to your downloads"); } catch (e) { shareOrSaveImage(dataUrl, title); }
+}
+
 async function shareOrSaveImage(dataUrl, title) {
-  const shareOverlay = document.getElementById("share-overlay");
   const statusEl = document.getElementById("share-status-text");
   const linkInput = document.getElementById("share-link-input");
+  const copyLinkBtn = document.getElementById("copy-link-btn");
+  const discordBtn = document.getElementById("discord-share-btn");
   document.getElementById("share-preview-img").src = dataUrl;
   linkInput.value = "Generating link...";
   statusEl.textContent = "Uploading image & preparing share link...";
-  shareOverlay.style.display = "flex";
-
-  let copied = false;
-  try {
-    if (navigator.clipboard && window.ClipboardItem) {
-      const pngBlob = await dataUrlToPngBlob(dataUrl);
-      if (pngBlob) { await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]); copied = true; }
-    }
-  } catch (e) { copied = false; }
+  document.getElementById("share-overlay").style.display = "flex";
 
   const shareId = "art_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
   const shareUrl = `https://rengood.com/RatDraws/?view=${shareId}`;
-  try {
-    await set(ref(db, `shared/${shareId}`), { title, image: dataUrl, createdAt: Date.now() });
-    linkInput.value = shareUrl;
-    if (!copied && navigator.clipboard) await navigator.clipboard.writeText(shareUrl).catch(() => {});
-    statusEl.textContent = copied
-      ? "Image copied to clipboard! Press Ctrl+V in Discord chat or copy the link below."
-      : "Share link ready! Copy and paste it into Discord chat.";
-  } catch (err) {
-    linkInput.value = "Could not generate link — right-click image above to save";
-    statusEl.textContent = "Right-click or long-press the preview image to save.";
-  }
+  let linkReady = false;
 
-  document.getElementById("copy-link-btn").onclick = async () => {
-    linkInput.select();
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      document.getElementById("copy-link-btn").textContent = "Copied!";
-      setTimeout(() => { document.getElementById("copy-link-btn").textContent = "Copy Link"; }, 2000);
-    } catch (e) { document.execCommand("copy"); }
+  document.getElementById("copy-img-btn").onclick = async () => {
+    const ok = await copyImage(dataUrl);
+    toast(ok ? "Image copied. Paste it into chat." : "Couldn't copy the image here. Use Download instead.", 3200);
   };
-
-  const discordBtn = document.getElementById("discord-share-btn");
+  document.getElementById("download-img-btn").onclick = () => {
+    if (!inDiscord) { triggerDownload(dataUrl, title); toast("Saved to your downloads"); return; }
+    if (linkReady) { openExternal(shareUrl); toast("Opening in your browser. Tap Download File there.", 4500); }
+    else statusEl.textContent = "Link isn't ready yet. You can also long-press or right-click the preview to save.";
+  };
   discordBtn.style.display = discordSdk ? "inline-block" : "none";
   discordBtn.onclick = async () => {
     if (!discordSdk) return;
-    try { await discordSdk.commands.openShareMomentDialog({ mediaUrl: dataUrl }); }
-    catch (e1) {
-      try { await discordSdk.commands.shareLink({ message: `${title} — ${shareUrl}`, customId: shareId }); }
-      catch (e2) { statusEl.textContent = "Copied! Paste the link directly into your Discord channel."; }
+    if (!linkReady) { statusEl.textContent = "Still preparing the link, try again in a moment."; return; }
+    try {
+      // (openShareMomentDialog only accepts images already hosted on Discord's CDN, so it can't take our drawing)
+      const res = await discordSdk.commands.shareLink({ message: `${title}\n${shareUrl}`, custom_id: shareId });
+      statusEl.textContent = res && res.success ? "Shared to Discord!" : "Share cancelled. You can still paste the copied image or link into chat.";
+    } catch (e) {
+      dbg("shareLink failed: " + (e && e.message));
+      try { await navigator.clipboard.writeText(shareUrl); } catch (e2) {}
+      statusEl.textContent = "Discord's share window didn't open. The link is copied; paste it in chat.";
     }
   };
+  copyLinkBtn.onclick = async () => {
+    linkInput.select();
+    try { await navigator.clipboard.writeText(linkReady ? shareUrl : linkInput.value); copyLinkBtn.textContent = "Copied!"; setTimeout(() => { copyLinkBtn.textContent = "Copy Link"; }, 2000); }
+    catch (e) { try { document.execCommand("copy"); } catch (e2) {} }
+  };
 
-  if (!inDiscord) {
-    try {
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = `${title.replace(/[^a-z0-9_-]/gi, "_").toLowerCase()}.jpg`;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    } catch (e) {}
+  const copied = await copyImage(dataUrl);
+  try {
+    await set(ref(db, `shared/${shareId}`), { title, image: dataUrl, createdAt: Date.now() });
+    linkReady = true;
+    linkInput.value = shareUrl;
+    if (!copied && navigator.clipboard) await navigator.clipboard.writeText(shareUrl).catch(() => {});
+    statusEl.textContent = copied ? "Image copied! Paste it into chat, or use the buttons below." : "Share link ready! Use the buttons below or paste the link in chat.";
+  } catch (err) {
+    linkInput.value = "Could not generate link";
+    statusEl.textContent = copied ? "Image copied! Paste it into chat. (Link upload failed.)" : "Long-press or right-click the preview image to save it.";
   }
+}
+
+// Pinch / scroll / double-tap zoom with drag-to-pan for an image inside a .zoom-box
+function makeZoomable(box) {
+  const img = box.querySelector("img");
+  const MAXZ = 6, pts = new Map();
+  let s = 1, x = 0, y = 0, g = null, drag = null, lastTap = 0;
+  const apply = () => {
+    s = Math.min(MAXZ, Math.max(1, s));
+    if (s === 1) { x = 0; y = 0; }
+    else { x = Math.min(0, Math.max(box.clientWidth * (1 - s), x)); y = Math.min(0, Math.max(box.clientHeight * (1 - s), y)); }
+    img.style.transform = s === 1 ? "" : `translate(${x}px,${y}px) scale(${s})`;
+    box.style.cursor = s > 1 ? "grab" : "zoom-in";
+  };
+  const zoomTo = (cx, cy, ns) => { ns = Math.min(MAXZ, Math.max(1, ns)); const k = ns / s; x = cx - (cx - x) * k; y = cy - (cy - y) * k; s = ns; apply(); };
+  const local = (e) => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  box.addEventListener("wheel", (e) => { e.preventDefault(); const p = local(e); zoomTo(p.x, p.y, s * Math.exp(-e.deltaY * 0.002)); }, { passive: false });
+  box.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".zoom-ctrls")) return;
+    const p = local(e);
+    pts.set(e.pointerId, p);
+    try { box.setPointerCapture(e.pointerId); } catch (_) {}
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      g = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: s, u: ((a.x + b.x) / 2 - x) / s, v: ((a.y + b.y) / 2 - y) / s };
+      drag = null;
+    } else if (pts.size === 1) {
+      const t = Date.now();
+      if (t - lastTap < 300) { lastTap = 0; drag = null; if (s > 1.2) { s = 1; apply(); } else zoomTo(p.x, p.y, 2.5); }
+      else { lastTap = t; drag = { px: p.x, py: p.y, x, y }; }
+    }
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const p = local(e); pts.set(e.pointerId, p);
+    if (g && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      s = Math.min(MAXZ, Math.max(1, g.s0 * Math.hypot(a.x - b.x, a.y - b.y) / g.d0));
+      x = (a.x + b.x) / 2 - g.u * s; y = (a.y + b.y) / 2 - g.v * s; apply();
+    } else if (drag && s > 1) { x = drag.x + p.x - drag.px; y = drag.y + p.y - drag.py; apply(); }
+  });
+  const end = (e) => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) g = null;
+    if (pts.size === 0) drag = null;
+    else if (pts.size === 1) { const [p] = [...pts.values()]; drag = { px: p.x, py: p.y, x, y }; }
+  };
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", end);
+  box.querySelectorAll("[data-z]").forEach((bt) => {
+    bt.onclick = () => {
+      const z = bt.dataset.z;
+      if (z === "full") openLightbox(img.src);
+      else zoomTo(box.clientWidth / 2, box.clientHeight / 2, z === "in" ? s * 1.6 : s / 1.6);
+    };
+  });
+  apply();
 }
 document.getElementById("close-share-btn").onclick = () => { document.getElementById("share-overlay").style.display = "none"; };
 
-async function shareFullBookStrip(bookOwner, chain) {
+async function buildBookStrip(bookOwner, chain) {
   const width = 640, padding = 20;
   let totalHeight = 70;
   const loaded = {};
@@ -1119,8 +1213,11 @@ async function shareFullBookStrip(bookOwner, chain) {
       y += 58;
     }
   }
-  await shareOrSaveImage(strip.toDataURL("image/jpeg", 0.84), `RatDraws — ${bookOwner}'s Book`);
+  return strip.toDataURL("image/jpeg", 0.84);
 }
+const stripTitle = (owner) => `RatDraws — ${owner}'s Book`;
+async function shareFullBookStrip(owner, chain) { toast("Building album strip...", 1500); shareOrSaveImage(await buildBookStrip(owner, chain), stripTitle(owner)); }
+async function downloadBookStrip(owner, chain) { toast("Building album strip...", 1500); downloadImage(await buildBookStrip(owner, chain), stripTitle(owner)); }
 
 /* ---------- Avatar editor ---------- */
 const avCanvas = document.getElementById("avatar-canvas");
@@ -2005,7 +2102,7 @@ function renderWriteRound() {
   let prevHtml = "";
   if (!isFirst) {
     const prev = submissionsMap[gameState.round - 1]?.[getPreviousAuthorId(gameState.round, gameState.order)];
-    if (prev && safeImg(prev.content)) prevHtml = `<img class="prev-drawing" src="${prev.content}" alt="Drawing to describe" />`;
+    if (prev && safeImg(prev.content)) prevHtml = `<div class="zoom-box" id="prev-zoom"><img src="${prev.content}" alt="Drawing to describe" draggable="false" /><div class="zoom-ctrls"><button type="button" class="icon-btn" data-z="out" aria-label="Zoom out">&minus;</button><button type="button" class="icon-btn" data-z="in" aria-label="Zoom in">+</button><button type="button" class="icon-btn" data-z="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></div></div><p class="muted" style="font-size:.76rem;margin-top:-6px;">Pinch, scroll or double-tap to zoom. Drag to move around.</p>`;
   }
   stage.innerHTML = `
     <div class="prompt-card">
@@ -2018,6 +2115,8 @@ function renderWriteRound() {
     </div>`;
   const inp = document.getElementById("round-text-input");
   enableInputShortcuts(inp);
+  const zb = document.getElementById("prev-zoom");
+  if (zb) makeZoomable(zb);
   setTimeout(() => inp.focus(), 50);
   const rnd = document.getElementById("random-prompt-btn");
   const roll = () => { inp.value = randomPrompt(promptCat, inp.value); };
@@ -2547,7 +2646,7 @@ lbEl.addEventListener("wheel", (e) => {
   lbApply();
 }, { passive: false });
 lbEl.addEventListener("pointerdown", (e) => {
-  if (e.target.id === "lightbox-close") return;
+  if (e.target.closest && e.target.closest("#lightbox-close")) return;
   lbPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   lbMoved = false;
   try { lbEl.setPointerCapture(e.pointerId); } catch (_) {}
@@ -2906,8 +3005,11 @@ function renderResultsStage(force) {
     return `<div class="res-card ${cls || ""}">${badge ? `<div class="res-badge">${badge}</div>` : ""}
       <img class="res-img" src="${d.content}" alt="Drawing" />
       <div class="res-by">${who} <span class="muted">· ${album}'s album</span></div>
-      ${voteBarHtml(d)}</div>`;
+      ${voteBarHtml(d)}
+      <div class="res-actions"><button type="button" class="secondary" data-act="share" data-r="${d._r}" data-a="${esc(d.authorId)}">Share / Save</button><button type="button" class="secondary" data-act="dl" data-r="${d._r}" data-a="${esc(d.authorId)}">Download</button></div></div>`;
   };
+  const albumsHtml = (gameState.order || []).map((id) => getChainFor(id).length
+    ? `<div class="album-row"><b>${esc(playersMap[id]?.name || "Player")}'s album</b><div class="res-actions"><button type="button" class="secondary" data-act="strip-share" data-owner="${esc(id)}">Share strip</button><button type="button" class="secondary" data-act="strip-dl" data-owner="${esc(id)}">Download strip</button></div></div>` : "").join("");
   const medals = ["1st", "2nd", "3rd"];
   const host = isHost();
   stage.innerHTML = `
@@ -2920,6 +3022,7 @@ function renderResultsStage(force) {
       ${worst.length ? `<div class="res-section">Roast corner</div><div class="res-grid">${worst.map((d) => card(d, "Roast", "roast")).join("")}</div>` : ""}
       <div class="res-section">All drawings (${all.length})</div>
       <div class="res-grid">${ranked.map((d) => card(d, "", "")).join("")}</div>
+      ${albumsHtml ? `<div class="res-section">Full albums</div><div class="album-list">${albumsHtml}</div>` : ""}
       <div class="reveal-bar">
         <div class="reveal-progress">Votes are live: scores update as friends vote</div>
         <div class="reveal-btns">
@@ -2932,6 +3035,20 @@ function renderResultsStage(force) {
     </div>`;
   stage.querySelectorAll(".res-img").forEach((img) => { img.onclick = () => openLightbox(img.src); });
   bindVoteBars(stage); updateVoteUI(stage);
+  stage.querySelectorAll("[data-act]").forEach((bt) => {
+    bt.onclick = () => {
+      const act = bt.dataset.act;
+      if (act.startsWith("strip")) {
+        const owner = bt.dataset.owner, nm = playersMap[owner]?.name || "Player", ch = getChainFor(owner);
+        if (act === "strip-share") shareFullBookStrip(nm, ch); else downloadBookStrip(nm, ch);
+        return;
+      }
+      const it = all.find((x) => String(x._r) === bt.dataset.r && x.authorId === bt.dataset.a);
+      if (!it) return;
+      const t = `${playersMap[it.authorId]?.name || "Player"}'s Drawing`;
+      if (act === "share") shareOrSaveImage(it.content, t); else downloadImage(it.content, t);
+    };
+  });
   document.getElementById("res-rerank-btn").onclick = () => renderResultsStage(true);
   const lb = document.getElementById("res-lobby-btn");
   if (lb) lb.onclick = () => { if (isSoloMode) startSoloTestGame(); else update(gameRef, { status: "lobby", round: 0 }); };
