@@ -321,6 +321,15 @@ html,body{height:var(--app-h,100dvh)}
 .res-actions button{flex:1;font-size:.76rem;padding:6px 8px}
 .album-list{display:flex;flex-direction:column;gap:8px}
 .album-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:14px;padding:9px 12px}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 </style>
 </head>
 <body>
@@ -409,6 +418,7 @@ html,body{height:var(--app-h,100dvh)}
   <div class="header-actions">
     <button id="add-time-btn" class="secondary" style="display:none;">+30s</button>
     <button id="lobby-solo-btn" class="butter" style="display:none;">Solo</button>
+    <button id="mute-btn" class="secondary" title="Toggle sounds">🔊</button>
     <button id="start-game-btn" class="mint">Start</button>
   </div>
   <div class="timer-bar"><span id="timer-bar-fill"></span></div>
@@ -431,6 +441,8 @@ html,body{height:var(--app-h,100dvh)}
 
 <script type="module">
 /* ---------- Debug log (always on in Discord, or add ?debug=1) ---------- */
+const APP_VERSION = "2026-12-18a"; // bump on every deploy
+const PUBLIC_URL = "https://rengood.com/RatDraws/";
 const params = new URLSearchParams(window.location.search);
 const inDiscord = Boolean(
   params.get("frame_id") || params.get("instance_id") ||
@@ -601,7 +613,7 @@ document.querySelector(".brand-title").addEventListener("click", () => {
   if (brandTaps >= 3) { brandTaps = 0; dbgEl.style.display = dbgEl.style.display === "block" ? "none" : "block"; }
 });
 let announceSelf = null; // set once we join a multiplayer room
-let connLostTimer = null, wasOffline = false;
+let connLostTimer = null, wasOffline = false, versionWarned = false;
 onValue(ref(db, ".info/connected"), (s) => {
   const on = s.val() === true;
   dbg("firebase connected: " + on);
@@ -623,7 +635,8 @@ onValue(ref(db, ".info/serverTimeOffset"), (s) => { clockOffset = s.val() || 0; 
 function esc(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-const safeImg = (s) => typeof s === "string" && s.startsWith("data:image/");
+const IMG_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const safeImg = (s) => typeof s === "string" && s.length < 2500000 && IMG_RE.test(s);
 
 const PROMPTS = [
   "A raccoon running a tiny pizza shop", "A knight afraid of a butterfly", "A dragon doing taxes",
@@ -683,7 +696,7 @@ if (sharedViewId) {
     document.getElementById("viewer-title").textContent = data.title || "RatDraws Artwork";
     if (safeImg(data.image)) document.getElementById("viewer-img").src = data.image;
     document.getElementById("viewer-dl-btn").onclick = () => {
-      if (inDiscord) { openExternal(`https://rengood.com/RatDraws/?view=${sharedViewId}`); return; }
+      if (inDiscord) { openExternal(`${PUBLIC_URL}?view=${sharedViewId}`); return; }
       const a = document.createElement("a");
       a.href = data.image;
       a.download = `${(data.title || "ratdraws").replace(/[^a-z0-9_-]/gi, "_").toLowerCase()}.jpg`;
@@ -692,7 +705,7 @@ if (sharedViewId) {
   });
   document.getElementById("viewer-play-btn").onclick = () => {
     if (inDiscord) { document.getElementById("viewer-overlay").style.display = "none"; document.getElementById("join-overlay").style.display = "flex"; }
-    else window.location.href = "https://rengood.com/RatDraws/";
+    else window.location.href = PUBLIC_URL;
   };
 }
 
@@ -1059,6 +1072,23 @@ function downloadImage(dataUrl, title) {
   try { triggerDownload(dataUrl, title); toast("Saved to your downloads"); } catch (e) { shareOrSaveImage(dataUrl, title); }
 }
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+async function pruneOldShares() {
+  try {
+    const snap = await get(ref(db, "sharedIndex"));
+    if (!snap.exists()) return;
+    const cutoff = Date.now() - WEEK_MS;
+    const idx = snap.val() || {};
+    const updates = {};
+    for (const [id, ts] of Object.entries(idx)) {
+      if (typeof ts === "number" && ts < cutoff) {
+        updates[`shared/${id}`] = null;
+        updates[`sharedIndex/${id}`] = null;
+      }
+    }
+    if (Object.keys(updates).length) await update(ref(db), updates);
+  } catch (e) {}
+}
 async function shareOrSaveImage(dataUrl, title) {
   const statusEl = document.getElementById("share-status-text");
   const linkInput = document.getElementById("share-link-input");
@@ -1070,7 +1100,7 @@ async function shareOrSaveImage(dataUrl, title) {
   document.getElementById("share-overlay").style.display = "flex";
 
   const shareId = "art_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
-  const shareUrl = `https://rengood.com/RatDraws/?view=${shareId}`;
+  const shareUrl = `${PUBLIC_URL}?view=${shareId}`;
   let linkReady = false;
 
   document.getElementById("copy-img-btn").onclick = async () => {
@@ -1105,6 +1135,8 @@ async function shareOrSaveImage(dataUrl, title) {
   const copied = await copyImage(dataUrl);
   try {
     await set(ref(db, `shared/${shareId}`), { title, image: dataUrl, createdAt: Date.now() });
+    await set(ref(db, `sharedIndex/${shareId}`), Date.now());
+    pruneOldShares();
     linkReady = true;
     linkInput.value = shareUrl;
     if (!copied && navigator.clipboard) await navigator.clipboard.writeText(shareUrl).catch(() => {});
@@ -1237,6 +1269,16 @@ function saveAvSnapshot() {
   avRedo = [];
 }
 saveAvSnapshot();
+try {
+  const savedName = localStorage.getItem("ratdraws_name");
+  if (savedName) document.getElementById("name-input").value = savedName;
+  const savedAv = localStorage.getItem("ratdraws_avatar");
+  if (savedAv && safeImg(savedAv)) {
+    const im = new Image();
+    im.onload = () => { avCtx.drawImage(im, 0, 0, avCanvas.width, avCanvas.height); saveAvSnapshot(); };
+    im.src = savedAv;
+  }
+} catch (e) {}
 buildColorBar(document.getElementById("avatar-color-bar"), avColor, (c) => { avColor = c; updateAvPreviewDot(); }, { picker: true });
 updateAvPreviewDot();
 document.getElementById("av-size-slider").oninput = (e) => { avSize = Number(e.target.value); updateAvPreviewDot(); };
@@ -1306,6 +1348,7 @@ function enterLobby(solo) {
   activeRoomId = rawCode || "MAIN";
   isSoloMode = solo;
   myAvatar = exportDownscaledAvatar();
+  try { localStorage.setItem("ratdraws_name", myName); localStorage.setItem("ratdraws_avatar", myAvatar); } catch (e) {}
   document.getElementById("join-overlay").style.display = "none";
   armBackLock();
 
@@ -1352,7 +1395,7 @@ function attachMultiplayerRoom(roomCode) {
     if (saved) myJoinedAt = saved; else sessionStorage.setItem(k, String(myJoinedAt));
   } catch (e) {}
   announceSelf = () => {
-    set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: myJoinedAt, spectator: isSpectator }).catch((e) => dbg("announce failed: " + e.message));
+    set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: myJoinedAt, spectator: isSpectator, v: APP_VERSION }).catch((e) => dbg("announce failed: " + e.message));
     onDisconnect(myPlayerRef).remove();
   };
   announceSelf();
@@ -1360,6 +1403,10 @@ function attachMultiplayerRoom(roomCode) {
   unsubPlayers = onValue(playersRef, (snap) => {
     if (isSoloMode) return;
     playersMap = snap.val() || {};
+    if (!versionWarned && Object.values(playersMap).some((p) => p && p.v && p.v !== APP_VERSION)) {
+      versionWarned = true;
+      toast("Someone is on an older version. Everyone refresh.", 6000);
+    }
     dbg("players in room: " + Object.keys(playersMap).length);
     renderPlayers();
     updateHeaderControls();
@@ -1482,20 +1529,25 @@ function shuffle(arr) {
   return a;
 }
 
-function startMultiplayerGame() {
+async function startMultiplayerGame() {
   const ids = presentPlayersByJoin();
   if (ids.length < 2) { toast("You need at least 2 players. Invite a friend, or try Solo."); return; }
   if (!gameRef) return;
   const order = shuffle(ids); // random seating = random book passing, like Gartic Phone
   const speed = roomSettings.speed || "normal";
-  set(gameRef, {
-    status: "playing",
-    gameId: "g_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-    hostId: myId, speed,
-    round: 0, totalRounds: order.length, order,
-    endTime: now() + roundDurationMs(0, speed),
-    revealBookIdx: 0, revealStepIdx: 1, autoReveal: false
-  }).catch((e) => toast("Couldn't start: " + e.message));
+  try {
+    await set(ref(db, `rooms/${activeRoomId}/games`), null);
+    await set(gameRef, {
+      status: "playing",
+      gameId: "g_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      hostId: myId, speed,
+      round: 0, totalRounds: order.length, order,
+      endTime: now() + roundDurationMs(0, speed),
+      revealBookIdx: 0, revealStepIdx: 1, autoReveal: false
+    });
+  } catch (e) {
+    toast("Couldn't start: " + e.message);
+  }
 }
 
 document.getElementById("start-game-btn").onclick = () => {
@@ -1543,13 +1595,28 @@ function prepareOps(ops) {
   return ops;
 }
 
-async function writeSubmission(gameId, round, entry) {
-  const path = `rooms/${activeRoomId}/games/${gameId}/submissions/${round}/${myId}`;
-  const attempts = [entry];
-  if (entry.ops) { const lite = { ...entry }; delete lite.ops; attempts.push(lite, lite, lite); } else attempts.push(entry, entry);
-  for (let i = 0; i < attempts.length; i++) {
-    try { await set(ref(db, path), attempts[i]); return true; }
-    catch (e) {
+const opsCache = new Map();
+async function fetchOpsForStep(gameId, round, authorId) {
+  if (isSoloMode) return submissionsMap[round]?.[authorId]?.ops || null;
+  const key = `${gameId}_${round}_${authorId}`;
+  if (opsCache.has(key)) return opsCache.get(key);
+  try {
+    const snap = await get(ref(db, `rooms/${activeRoomId}/games/${gameId}/ops/${round}/${authorId}`));
+    const val = snap.exists() ? snap.val() : null;
+    opsCache.set(key, val);
+    return val;
+  } catch (e) { return null; }
+}
+async function writeSubmission(gameId, round, entry, ops) {
+  const subPath = `rooms/${activeRoomId}/games/${gameId}/submissions/${round}/${myId}`;
+  const opsPath = `rooms/${activeRoomId}/games/${gameId}/ops/${round}/${myId}`;
+  const lite = { ...entry }; delete lite.ops;
+  for (let i = 0; i < 3; i++) {
+    try {
+      await set(ref(db, subPath), lite);
+      if (ops && ops.length) set(ref(db, opsPath), ops).catch((e) => dbg("ops upload failed: " + e.message));
+      return true;
+    } catch (e) {
       dbg("submit attempt " + (i + 1) + " failed: " + e.message);
       await new Promise((r) => setTimeout(r, 1200 * (i + 1)));
     }
@@ -1566,9 +1633,9 @@ function submitRoundEntry(type, content, replayOps = null, isAutoTimeout = false
   const bookOwnerId = getTargetBookOwnerId(round, gameState.order);
   const entry = { authorId: myId, bookOwnerId, type, content };
   const ops = prepareOps(replayOps);
-  if (ops) entry.ops = ops;
 
   if (isSoloMode) {
+    if (ops) entry.ops = ops;
     if (!submissionsMap[round]) submissionsMap[round] = {};
     submissionsMap[round][myId] = entry;
     renderPlayers();
@@ -1578,7 +1645,7 @@ function submitRoundEntry(type, content, replayOps = null, isAutoTimeout = false
     // advances the round instantly; drawing the waiting screen afterwards used to cover the new
     // round and leave the host stuck while everyone waited on them.
     renderWaitingScreen();
-    writeSubmission(gameId, round, entry).then((ok) => {
+    writeSubmission(gameId, round, entry, ops).then((ok) => {
       if (ok || gameState.gameId !== gameId || gameState.round !== round) return;
       toast("Couldn't send your entry. Check your connection.", 4500);
       hasSubmittedThisRound = false;
@@ -1608,7 +1675,7 @@ function requestAdvance() {
 
 function checkAutoAdvanceRound() {
   if (isSoloMode || gameState.status !== "playing") return;
-  if (allPresentSubmitted()) requestAdvance();
+  if (allPresentSubmitted()) { playTone(660, 0.12, "sine"); setTimeout(() => playTone(990, 0.2, "sine"), 110); requestAdvance(); }
 }
 
 function advanceToNextRound() {
@@ -1650,6 +1717,7 @@ function syncUiFromGameState() {
     badge.textContent = `Round ${gameState.round + 1}/${gameState.totalRounds} · ${isDrawRound ? "Draw" : "Write"}`;
     const roundKey = `${gameState.gameId}_${gameState.round}`;
     if (!inGame()) {
+      if (currentRoundRenderedKey !== roundKey) roundStartTs = now();
       renderSpectatorScreen(currentRoundRenderedKey !== roundKey);
       currentRoundRenderedKey = roundKey;
       return;
@@ -1685,7 +1753,7 @@ function renderLobbyCard(force) {
   if (!force && key === lobbyKey && document.getElementById("lobby-link-input")) return;
   lobbyKey = key;
   const hostName = playersMap[hostId()]?.name || "the host";
-  const link = `https://rengood.com/RatDraws/?room=${encodeURIComponent(activeRoomId)}`;
+  const link = `${PUBLIC_URL}?room=${encodeURIComponent(activeRoomId)}`;
   const status = isSpectator
     ? "You're set to watch: you'll see every round live."
     : (host ? "You're the host. Press Start when everyone's in." : `Waiting for ${esc(hostName)} to start.`);
@@ -2220,7 +2288,8 @@ function renderDrawRound() {
   };
   fitBoard();
   if (window.ResizeObserver) new ResizeObserver(fitBoard).observe(wrap);
-  window.addEventListener("resize", fitBoard);
+  const onWrapResize = () => { if (!wrap.isConnected) { window.removeEventListener("resize", onWrapResize); return; } fitBoard(); };
+  window.addEventListener("resize", onWrapResize);
   fitBtn.onclick = () => { view.s = 1; view.tx = 0; view.ty = 0; applyView(); };
 
   function zoomAt(clientX, clientY, factor) {
@@ -2238,6 +2307,23 @@ function renderDrawRound() {
   const brush = { color: "#18181b", size: savedBrushSize, opacity: savedOpacity, tool: "brush" };
   let drawing = false, last = null, lastMid = null, activePointer = null, curStroke = null, useLive = false;
   let undoStack = [], redoStack = [], opHistory = [];
+  const draftKey = `ratdraws_draft_${gameState.gameId}_${gameState.round}`;
+  try {
+    const rawDraft = localStorage.getItem(draftKey);
+    if (rawDraft) {
+      const savedOps = JSON.parse(rawDraft);
+      if (Array.isArray(savedOps) && savedOps.length) {
+        const tmpR = document.createElement("canvas");
+        tmpR.width = BOARD_W * BOARD_S; tmpR.height = BOARD_H * BOARD_S;
+        opHistory = savedOps;
+        paintOps(ctx, tmpR, opHistory, BOARD_S);
+      }
+    }
+  } catch (e) {}
+  const draftTimer = setInterval(() => {
+    if (!canvas.isConnected) { clearInterval(draftTimer); return; }
+    if (opHistory.length) { try { localStorage.setItem(draftKey, JSON.stringify(opHistory)); } catch (e) {} }
+  }, 3000);
   const r1 = (v) => Math.round(v * 10) / 10;
 
   function updateDot() {
@@ -2251,7 +2337,7 @@ function renderDrawRound() {
   }
   function saveSnapshot() {
     undoStack.push({ img: ctx.getImageData(0, 0, canvas.width, canvas.height), ops: [...opHistory] });
-    if (undoStack.length > 8) undoStack.shift();
+    if (undoStack.length > 4) undoStack.shift();
     redoStack = [];
   }
   saveSnapshot();
@@ -2503,6 +2589,8 @@ function renderDrawRound() {
   document.getElementById("submit-draw-btn").onclick = () => {
     window.removeEventListener("keydown", keyHandler);
     window.removeEventListener("keyup", keyUpHandler);
+    clearInterval(draftTimer);
+    try { localStorage.removeItem(draftKey); } catch (e) {}
     if (activeFinalize) activeFinalize();
     submitRoundEntry("draw", exportBoardJpeg(canvas), opHistory);
   };
@@ -2917,13 +3005,16 @@ function renderRevealStage() {
   revealAnimating = animateLatest;
   renderRevealBar();
   if (animateLatest) {
-    playDrawingAnimation(
-      document.getElementById("active-replay-canvas"),
-      document.getElementById("replay-bar-fill"),
-      latestItem.ops, latestItem.content,
-      () => { revealAnimating = false; maybeScheduleAuto(); },
-      document.getElementById("active-replay-live")
-    );
+    const canvasEl = document.getElementById("active-replay-canvas");
+    const barEl = document.getElementById("replay-bar-fill");
+    const liveEl = document.getElementById("active-replay-live");
+    fetchOpsForStep(gameState.gameId, latestItem._r, latestItem.authorId).then((ops) => {
+      if (!canvasEl.isConnected) return;
+      playDrawingAnimation(canvasEl, barEl, ops, latestItem.content, () => {
+        revealAnimating = false;
+        maybeScheduleAuto();
+      }, liveEl);
+    });
   }
 }
 
@@ -3066,6 +3157,8 @@ setInterval(() => {
   const left = Math.ceil(leftMs / 1000);
   timerEl.textContent = left + "s";
   timerEl.classList.toggle("low", left > 0 && left <= 10);
+  if (left > 0 && left <= 5 && left !== lastTickSec) { lastTickSec = left; playTone(880, 0.06, "triangle"); }
+  if (left > 5) lastTickSec = -1;
   barFill.style.width = Math.min(100, (leftMs / Math.max(1000, gameState.endTime - roundStartTs)) * 100) + "%";
   if (!isSoloMode) {
     checkAutoAdvanceRound(); // watchdog: never rely on a single event firing
@@ -3083,6 +3176,46 @@ setInterval(() => {
     }
   }
 }, 500);
+
+
+/* ---------- Sound cues, Wake Lock & Visibility Resync ---------- */
+let muted = false;
+try { muted = localStorage.getItem("ratdraws_muted") === "1"; } catch (e) {}
+const muteBtn = document.getElementById("mute-btn");
+if (muteBtn) {
+  muteBtn.textContent = muted ? "🔇" : "🔊";
+  muteBtn.onclick = () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+    try { localStorage.setItem("ratdraws_muted", muted ? "1" : "0"); } catch (e) {}
+  };
+}
+let audioCtx = null, lastTickSec = -1;
+function playTone(freq, dur = 0.08, type = "sine") {
+  if (muted) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+let wakeLock = null;
+async function requestWakeLock() {
+  if (!("wakeLock" in navigator)) return;
+  try { if (document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+}
+requestWakeLock();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    requestWakeLock();
+    if (announceSelf) announceSelf();
+    syncUiFromGameState();
+  }
+});
 
 dbg("RatDraws ready" + (inDiscord ? " (Discord)" : ""));
 </script>
