@@ -29,7 +29,6 @@ header{position:relative;background:rgba(15,16,25,.72);backdrop-filter:blur(14px
 .brand-title{background:linear-gradient(120deg,var(--lavender),var(--peach));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .room-pill{font-size:.7rem;font-weight:700;letter-spacing:.05em;background:rgba(156,207,238,.1);color:var(--sky);border:1px solid rgba(156,207,238,.25);padding:3px 10px;border-radius:999px;cursor:pointer;transition:background .15s}
 .room-pill:hover{background:rgba(156,207,238,.18)}
-.mode-pill{display:none;font-size:.68rem;font-weight:700;background:rgba(241,217,160,.12);color:var(--butter);border:1px solid rgba(241,217,160,.28);padding:2px 9px;border-radius:999px}
 .conn-dot{width:10px;height:10px;box-sizing:content-box;border:7px solid transparent;background-clip:padding-box;border-radius:50%;background-color:var(--peach);flex-shrink:0;display:none;cursor:pointer}
 .conn-dot.on{background-color:var(--mint)}
 .round-badge{background:rgba(255,255,255,.04);color:var(--lavender);padding:6px 16px;border-radius:999px;font-size:.8rem;font-weight:700;letter-spacing:.03em;border:1px solid var(--border);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -402,7 +401,6 @@ html,body{height:var(--app-h,100dvh)}
     </div>
     <div class="join-actions">
       <button id="join-btn" class="mint" style="padding:11px;">Loading...</button>
-      <button id="solo-test-btn" class="butter" style="padding:11px;">Solo Test</button>
     </div>
   </div>
 </div>
@@ -411,13 +409,11 @@ html,body{height:var(--app-h,100dvh)}
   <div class="brand">
     <span class="brand-title">RatDraws</span>
     <span id="room-pill" class="room-pill" title="Tap to copy room code">ROOM</span>
-    <span id="mode-pill" class="mode-pill">SOLO</span>
   </div>
   <div id="timer-display" class="timer">--</div>
   <div id="round-badge" class="round-badge">LOBBY</div>
   <div class="header-actions">
     <button id="add-time-btn" class="secondary" style="display:none;">+30s</button>
-    <button id="lobby-solo-btn" class="butter" style="display:none;">Solo</button>
     <button id="mute-btn" class="secondary" title="Toggle sounds">🔊</button>
     <button id="start-game-btn" class="mint">Start</button>
   </div>
@@ -441,7 +437,7 @@ html,body{height:var(--app-h,100dvh)}
 
 <script type="module">
 /* ---------- Debug log (always on in Discord, or add ?debug=1) ---------- */
-const APP_VERSION = "2026-12-18a"; // bump on every deploy
+const APP_VERSION = "2026-12-18b"; // bump on every deploy
 const PUBLIC_URL = "https://rengood.com/RatDraws/";
 const params = new URLSearchParams(window.location.search);
 const inDiscord = Boolean(
@@ -553,7 +549,7 @@ if (inDiscord) {
 const discordInstanceId = (discordSdk && discordSdk.instanceId) || params.get("instance_id") || "";
 
 // Firebase is optional: if its host is blocked (sandboxed previews, offline),
-// the game still loads and Solo Test keeps working.
+// the page still loads and shows a message instead of crashing.
 let firebaseOk = false;
 let initializeApp = null, getDatabase = null;
 let ref = () => null;
@@ -754,7 +750,7 @@ if (!myId) {
   myId = "p_" + Math.random().toString(36).slice(2, 9);
   try { sessionStorage.setItem("ratdraws_id", myId); } catch (e) {}
 }
-let myName = "", myAvatar = "", isSoloMode = false, activeRoomId = "MAIN";
+let myName = "", myAvatar = "", activeRoomId = "MAIN";
 let playersMap = {};
 let gameState = { status: "lobby", gameId: "", round: 0, totalRounds: 0, order: [], endTime: 0, revealBookIdx: 0, revealStepIdx: 1, autoReveal: false };
 let submissionsMap = {};
@@ -779,7 +775,6 @@ function presentPlayersByJoin(includeSpectators = false) {
 }
 // Host = whoever pressed Start while a game runs; otherwise the earliest-joined player still here
 function hostId() {
-  if (isSoloMode) return myId;
   if (gameState.status === "playing" || gameState.status === "reveal" || gameState.status === "results") {
     if (gameState.hostId && playersMap[gameState.hostId]) return gameState.hostId;
     const o = gameState.order || [];
@@ -788,7 +783,7 @@ function hostId() {
   return presentPlayersByJoin()[0] || presentPlayersByJoin(true)[0];
 }
 const isHost = () => hostId() === myId;
-const inGame = () => isSoloMode || (gameState.order || []).includes(myId);
+const inGame = () => (gameState.order || []).includes(myId);
 
 let toastTimer = null;
 let isSpectator = false;
@@ -805,17 +800,9 @@ function fallbackText(isFirst) {
 let endArmed = false;
 function updateHeaderControls() {
   const btn = document.getElementById("start-game-btn");
-  const soloBtn = document.getElementById("lobby-solo-btn");
   const status = gameState.status;
-  document.getElementById("add-time-btn").style.display = (status === "playing" && (isSoloMode || isHost())) ? "inline-block" : "none";
-  if (isSoloMode) {
-    soloBtn.style.display = "none";
-    btn.disabled = false;
-    btn.textContent = status === "lobby" ? "Start" : "Restart";
-    return;
-  }
+  document.getElementById("add-time-btn").style.display = (status === "playing" && isHost()) ? "inline-block" : "none";
   const host = isHost();
-  soloBtn.style.display = (gameRef && status === "lobby") ? "inline-block" : "none";
   if (status === "lobby") {
     btn.textContent = host ? "Start" : "Host starts";
   } else if (status === "results") {
@@ -1089,6 +1076,20 @@ async function pruneOldShares() {
     if (Object.keys(updates).length) await update(ref(db), updates);
   } catch (e) {}
 }
+const MAX_SHARE_CHARS = 1900000; // database rule allows < 2,000,000
+async function fitForUpload(dataUrl) {
+  if (dataUrl.length < MAX_SHARE_CHARS) return dataUrl;
+  const img = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = dataUrl; });
+  if (!img) return dataUrl;
+  for (const [scale, q] of [[1, 0.85], [0.85, 0.8], [0.7, 0.7], [0.55, 0.65], [0.4, 0.6]]) {
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    const cx = c.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height); cx.drawImage(img, 0, 0, c.width, c.height);
+    const out = c.toDataURL("image/jpeg", q);
+    if (out.length < MAX_SHARE_CHARS) return out;
+  }
+  return dataUrl;
+}
 async function shareOrSaveImage(dataUrl, title) {
   const statusEl = document.getElementById("share-status-text");
   const linkInput = document.getElementById("share-link-input");
@@ -1134,14 +1135,17 @@ async function shareOrSaveImage(dataUrl, title) {
 
   const copied = await copyImage(dataUrl);
   try {
-    await set(ref(db, `shared/${shareId}`), { title, image: dataUrl, createdAt: Date.now() });
-    await set(ref(db, `sharedIndex/${shareId}`), Date.now());
-    pruneOldShares();
+    // The database rule caps the image at 2,000,000 characters; shrink big strips so the upload is accepted
+    const uploadImg = await fitForUpload(dataUrl);
+    await set(ref(db, `shared/${shareId}`), { title: String(title || "Drawing"), image: uploadImg, createdAt: Date.now() });
+    // The index only powers weekly cleanup, so a failure here must never break the link
+    set(ref(db, `sharedIndex/${shareId}`), Date.now()).then(() => pruneOldShares()).catch((e) => dbg("sharedIndex write failed: " + e.message));
     linkReady = true;
     linkInput.value = shareUrl;
     if (!copied && navigator.clipboard) await navigator.clipboard.writeText(shareUrl).catch(() => {});
     statusEl.textContent = copied ? "Image copied! Paste it into chat, or use the buttons below." : "Share link ready! Use the buttons below or paste the link in chat.";
   } catch (err) {
+    dbg("share upload failed: " + (err && err.message));
     linkInput.value = "Could not generate link";
     statusEl.textContent = copied ? "Image copied! Paste it into chat. (Link upload failed.)" : "Long-press or right-click the preview image to save it.";
   }
@@ -1339,14 +1343,13 @@ let playersRef = null, gameRef = null;
 let unsubPlayers = null, unsubGame = null, unsubSubs = null, unsubSettings = null, subscribedGameId = "";
 const getSubsRef = (gId) => ref(db, `rooms/${activeRoomId}/games/${gId}/submissions`);
 
-function enterLobby(solo) {
-  if (!solo && !firebaseOk) return;
+function enterLobby() {
+  if (!firebaseOk) return;
   const rawName = document.getElementById("name-input").value.trim();
-  myName = rawName || (solo ? "Solo Player" : "");
+  myName = rawName;
   if (!myName) { document.getElementById("name-input").focus(); return; }
   const rawCode = roomCodeInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
   activeRoomId = rawCode || "MAIN";
-  isSoloMode = solo;
   myAvatar = exportDownscaledAvatar();
   try { localStorage.setItem("ratdraws_name", myName); localStorage.setItem("ratdraws_avatar", myAvatar); } catch (e) {}
   document.getElementById("join-overlay").style.display = "none";
@@ -1361,18 +1364,9 @@ function enterLobby(solo) {
     setTimeout(() => { roomPill.textContent = orig; }, 1400);
   };
 
-  if (isSoloMode) {
-    roomPill.style.display = "none";
-    document.getElementById("mode-pill").style.display = "inline-block";
-    playersMap = { [myId]: { name: myName, avatar: myAvatar, joinedAt: 1 } };
-    renderPlayers();
-    startSoloTestGame();
-  } else {
-    document.getElementById("lobby-solo-btn").style.display = "inline-block";
-    attachMultiplayerRoom(activeRoomId);
-    renderLobbyCard();
-    updateHeaderControls();
-  }
+  attachMultiplayerRoom(activeRoomId);
+  renderLobbyCard();
+  updateHeaderControls();
 }
 
 function attachMultiplayerRoom(roomCode) {
@@ -1385,7 +1379,7 @@ function attachMultiplayerRoom(roomCode) {
   gameRef = ref(db, `rooms/${roomCode}/game`);
   unsubSettings = onValue(ref(db, `rooms/${roomCode}/settings`), (snap) => {
     roomSettings = { speed: "normal", ...(snap.val() || {}) };
-    if (gameState.status === "lobby" && !isSoloMode) renderLobbyCard();
+    if (gameState.status === "lobby") renderLobbyCard();
   });
   const myPlayerRef = ref(db, `rooms/${roomCode}/players/${myId}`);
   let myJoinedAt = now();
@@ -1401,7 +1395,6 @@ function attachMultiplayerRoom(roomCode) {
   announceSelf();
 
   unsubPlayers = onValue(playersRef, (snap) => {
-    if (isSoloMode) return;
     playersMap = snap.val() || {};
     if (!versionWarned && Object.values(playersMap).some((p) => p && p.v && p.v !== APP_VERSION)) {
       versionWarned = true;
@@ -1418,7 +1411,7 @@ function attachMultiplayerRoom(roomCode) {
   });
 
   unsubGame = onValue(gameRef, (snap) => {
-    if (isSoloMode || !snap.exists()) return;
+    if (!snap.exists()) return;
     const incoming = snap.val();
     if (incoming.gameId && incoming.gameId !== subscribedGameId) {
       subscribedGameId = incoming.gameId;
@@ -1427,7 +1420,6 @@ function attachMultiplayerRoom(roomCode) {
       currentRoundRenderedKey = "";
       if (unsubSubs) unsubSubs();
       unsubSubs = onValue(getSubsRef(subscribedGameId), (subSnap) => {
-        if (isSoloMode) return;
         submissionsMap = subSnap.val() || {};
         renderPlayers();
         checkAutoAdvanceRound();
@@ -1447,7 +1439,7 @@ function attachMultiplayerRoom(roomCode) {
   });
 }
 
-document.getElementById("join-btn").onclick = () => enterLobby(false);
+document.getElementById("join-btn").onclick = () => enterLobby();
 if (firebaseOk) {
   document.getElementById("join-btn").textContent = "Join Room";
 } else {
@@ -1456,22 +1448,12 @@ if (firebaseOk) {
   jb.disabled = true;
   const note = document.createElement("p");
   note.style.cssText = "color:var(--peach);font-size:.78rem;";
-  note.textContent = "Couldn't reach Firebase from this page (blocked host or offline). Solo Test still works.";
+  note.textContent = "Couldn't reach Firebase from this page (blocked host or offline), so rooms can't load. Check your connection and refresh.";
   jb.parentElement.after(note);
 }
-document.getElementById("solo-test-btn").onclick = () => enterLobby(true);
 document.getElementById("name-input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); enterLobby(false); }
+  if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); enterLobby(); }
 });
-document.getElementById("lobby-solo-btn").onclick = () => {
-  isSoloMode = true;
-  document.getElementById("room-pill").style.display = "none";
-  document.getElementById("mode-pill").style.display = "inline-block";
-  document.getElementById("lobby-solo-btn").style.display = "none";
-  playersMap = { [myId]: { name: myName, avatar: myAvatar, joinedAt: 1 } };
-  startSoloTestGame();
-};
-
 /* ---------- Players list (built with DOM, no innerHTML) ---------- */
 function renderPlayers() {
   const list = document.getElementById("player-list");
@@ -1494,7 +1476,7 @@ function renderPlayers() {
     nm.className = "player-name";
     nm.textContent = p.name || "Player";
     left.appendChild(nm);
-    if (!isSoloMode && id === hostId()) { const ht = document.createElement("span"); ht.className = "host-tag"; ht.textContent = "Host"; left.appendChild(ht); }
+    if (id === hostId()) { const ht = document.createElement("span"); ht.className = "host-tag"; ht.textContent = "Host"; left.appendChild(ht); }
     const st = document.createElement("span");
     st.className = "status-dot";
     st.textContent = p.spectator ? "Watching" : (gameState.status === "playing" ? (isDone ? "Ready" : "...") : "In");
@@ -1510,16 +1492,6 @@ function renderPlayers() {
 }
 
 /* ---------- Game control ---------- */
-function startSoloTestGame() {
-  clearRevealTimers();
-  lastRevealRenderKey = ""; submissionsMap = {}; votesMap = {}; currentRoundRenderedKey = ""; hasSubmittedThisRound = false;
-  gameState = {
-    status: "playing", gameId: "solo_" + Date.now(), round: 0, totalRounds: 4, order: [myId],
-    endTime: now() + roundDurationMs(0, "normal"), revealBookIdx: 0, revealStepIdx: 1, autoReveal: false
-  };
-  syncUiFromGameState();
-}
-
 function shuffle(arr) {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -1531,9 +1503,13 @@ function shuffle(arr) {
 
 async function startMultiplayerGame() {
   const ids = presentPlayersByJoin();
-  if (ids.length < 2) { toast("You need at least 2 players. Invite a friend, or try Solo."); return; }
+  if (ids.length < 2) { toast("You need at least 2 players. Invite a friend with the room code."); return; }
   if (!gameRef) return;
   const order = shuffle(ids); // random seating = random book passing, like Gartic Phone
+  // Rounds alternate write / draw / write..., so the count must be odd for every book to END on a
+  // written description. Even player counts used to finish on a drawing.
+  const n = order.length;
+  const totalRounds = n % 2 === 1 ? n : (n === 2 ? 3 : n - 1);
   const speed = roomSettings.speed || "normal";
   try {
     await set(ref(db, `rooms/${activeRoomId}/games`), null);
@@ -1541,7 +1517,7 @@ async function startMultiplayerGame() {
       status: "playing",
       gameId: "g_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
       hostId: myId, speed,
-      round: 0, totalRounds: order.length, order,
+      round: 0, totalRounds, order,
       endTime: now() + roundDurationMs(0, speed),
       revealBookIdx: 0, revealStepIdx: 1, autoReveal: false
     });
@@ -1551,7 +1527,6 @@ async function startMultiplayerGame() {
 }
 
 document.getElementById("start-game-btn").onclick = () => {
-  if (isSoloMode) { startSoloTestGame(); return; }
   if (!isHost()) return;
   if (gameState.status === "lobby") { startMultiplayerGame(); return; }
   if (gameState.status === "results") { update(gameRef, { status: "lobby", round: 0 }); return; }
@@ -1569,19 +1544,16 @@ document.getElementById("start-game-btn").onclick = () => {
 document.getElementById("add-time-btn").onclick = () => {
   if (gameState.status !== "playing") return;
   const newEnd = (gameState.endTime || now()) + 30000;
-  if (isSoloMode) gameState.endTime = newEnd;
-  else update(gameRef, { endTime: newEnd });
+  update(gameRef, { endTime: newEnd });
   toast("+30 seconds");
 };
 
 function getTargetBookOwnerId(round, order) {
-  if (isSoloMode) return myId;
   const myIdx = order.indexOf(myId);
   if (myIdx === -1 || !order.length) return myId;
   return order[(myIdx + round) % order.length];
 }
 function getPreviousAuthorId(round, order) {
-  if (isSoloMode) return myId;
   const myIdx = order.indexOf(myId);
   return order[(myIdx + 1) % order.length];
 }
@@ -1597,7 +1569,6 @@ function prepareOps(ops) {
 
 const opsCache = new Map();
 async function fetchOpsForStep(gameId, round, authorId) {
-  if (isSoloMode) return submissionsMap[round]?.[authorId]?.ops || null;
   const key = `${gameId}_${round}_${authorId}`;
   if (opsCache.has(key)) return opsCache.get(key);
   try {
@@ -1634,13 +1605,7 @@ function submitRoundEntry(type, content, replayOps = null, isAutoTimeout = false
   const entry = { authorId: myId, bookOwnerId, type, content };
   const ops = prepareOps(replayOps);
 
-  if (isSoloMode) {
-    if (ops) entry.ops = ops;
-    if (!submissionsMap[round]) submissionsMap[round] = {};
-    submissionsMap[round][myId] = entry;
-    renderPlayers();
-    advanceToNextRound();
-  } else if (gameId) {
+  if (gameId) {
     // Draw the "locked in" screen BEFORE writing. If we are the last player in, the write itself
     // advances the round instantly; drawing the waiting screen afterwards used to cover the new
     // round and leave the host stuck while everyone waited on them.
@@ -1664,7 +1629,7 @@ function allPresentSubmitted() {
 // Any client may advance the game (atomically, via a transaction), so it never depends on one player
 let advanceInFlightKey = "";
 function requestAdvance() {
-  if (isSoloMode || gameState.status !== "playing") return;
+  if (gameState.status !== "playing") return;
   const key = `${gameState.gameId}_${gameState.round}`;
   if (advanceInFlightKey === key) return;
   advanceInFlightKey = key;
@@ -1674,22 +1639,12 @@ function requestAdvance() {
 }
 
 function checkAutoAdvanceRound() {
-  if (isSoloMode || gameState.status !== "playing") return;
+  if (gameState.status !== "playing") return;
   if (allPresentSubmitted()) { playTone(660, 0.12, "sine"); setTimeout(() => playTone(990, 0.2, "sine"), 110); requestAdvance(); }
 }
 
 function advanceToNextRound() {
   const speed = gameState.speed || "normal";
-  if (isSoloMode) {
-    const nextRound = gameState.round + 1;
-    if (nextRound >= gameState.totalRounds) {
-      gameState = { ...gameState, status: "reveal", endTime: 0, revealBookIdx: 0, revealStepIdx: 1, autoReveal: false };
-    } else {
-      gameState = { ...gameState, round: nextRound, endTime: now() + roundDurationMs(nextRound, speed) };
-    }
-    syncUiFromGameState();
-    return;
-  }
   const expectedRound = gameState.round, expectedId = gameState.gameId;
   runTransaction(gameRef, (g) => {
     if (!g || g.gameId !== expectedId || g.status !== "playing" || g.round !== expectedRound) return; // someone else already advanced
@@ -1710,7 +1665,7 @@ function syncUiFromGameState() {
   if (gameState.status === "lobby") {
     clearRevealTimers(); lastRevealRenderKey = ""; currentRoundRenderedKey = "";
     badge.textContent = "LOBBY";
-    if (!isSoloMode) renderLobbyCard();
+    renderLobbyCard();
   } else if (gameState.status === "playing") {
     clearRevealTimers(); lastRevealRenderKey = "";
     const isDrawRound = gameState.round % 2 === 1;
@@ -1869,8 +1824,9 @@ function startLiveWatch() {
       const val = snap.val();
       if (!val) return;
       const d = liveWatch.drawers[id];
-      let ev;
-      while ((ev = val[d.lastSeq + 1]) != null) { d.lastSeq++; d.queue.push(ev); }
+      let ev, got = 0;
+      while ((ev = val[d.lastSeq + 1]) != null) { d.lastSeq++; d.queue.push(ev); got++; }
+      if (got && d.lastSeq === got - 1) dbg("live: first events from " + (playersMap[id]?.name || id));
     });
     liveWatch.unsubs.push(unsub);
   });
@@ -1997,7 +1953,7 @@ function renderSpectatorLive(force) {
   updateLiveStatus();
 }
 function renderSpectatorScreen(force) {
-  if (gameState.round % 2 === 1 && !isSoloMode && firebaseOk) { renderSpectatorLive(force); return; }
+  if (gameState.round % 2 === 1 && firebaseOk) { renderSpectatorLive(force); return; }
   stopLiveWatch();
   renderSpectatorGallery(force);
 }
@@ -2361,11 +2317,11 @@ function renderDrawRound() {
   /* ----- live feed for spectators (only written while someone is watching) ----- */
   const roundAtStart = gameState.round, gameAtStart = gameState.gameId;
   let liveSeq = 0, liveSynced = false, liveBuf = [], liveFlushTimer = null;
-  const watchersPresent = () => !isSoloMode && Object.keys(playersMap).some((id) => id !== myId && !(gameState.order || []).includes(id));
-  const liveEnabled = () => firebaseOk && !isSoloMode && gameState.status === "playing" && gameState.round === roundAtStart && gameState.gameId === gameAtStart && watchersPresent();
+  const watchersPresent = () => Object.keys(playersMap).some((id) => id !== myId && !(gameState.order || []).includes(id));
+  const liveEnabled = () => firebaseOk && gameState.status === "playing" && gameState.round === roundAtStart && gameState.gameId === gameAtStart && watchersPresent();
   function liveWrite(ev) {
     ev.ts = now();
-    set(ref(db, `rooms/${activeRoomId}/games/${gameAtStart}/live/${roundAtStart}/${myId}/${liveSeq++}`), ev).catch(() => {});
+    set(ref(db, `rooms/${activeRoomId}/games/${gameAtStart}/live/${roundAtStart}/${myId}/${liveSeq++}`), ev).catch((e) => dbg("live write failed: " + e.message));
   }
   function liveSyncNow() {
     const ops = prepareOps(opHistory);
@@ -2396,7 +2352,7 @@ function renderDrawRound() {
     if (!liveEnabled()) liveSynced = false;
     else if (!liveSynced) liveSyncNow(); // someone started watching mid-round
   }, 1500);
-  if (firebaseOk && !isSoloMode && gameState.round >= 3) {
+  if (firebaseOk && gameState.round >= 3) {
     set(ref(db, `rooms/${activeRoomId}/games/${gameAtStart}/live/${roundAtStart - 2}/${myId}`), null).catch(() => {}); // tidy up my previous drawing round
   }
 
@@ -2786,13 +2742,11 @@ function getChainFor(ownerId) {
   return chain;
 }
 function revealSet(patch) {
-  if (isSoloMode) { Object.assign(gameState, patch); renderRevealStage(); }
-  else update(gameRef, patch);
+  update(gameRef, patch);
 }
 function finishReveal() {
   clearRevealTimers();
-  if (isSoloMode) { gameState = { ...gameState, status: "results" }; syncUiFromGameState(); }
-  else update(gameRef, { status: "results" });
+  update(gameRef, { status: "results" });
 }
 function revealForward() {
   const order = gameState.order || [];
@@ -3047,7 +3001,7 @@ function voteBarHtml(item) {
 function updateVoteUI(root = document) {
   root.querySelectorAll(".vote-bar").forEach((bar) => {
     const t = voteTotals(bar.dataset.voteKey);
-    const own = bar.dataset.author === myId && !isSoloMode;
+    const own = bar.dataset.author === myId;
     const up = bar.querySelector(".up"), dn = bar.querySelector(".down");
     up.querySelector(".vc").textContent = t.up;
     dn.querySelector(".vc").textContent = t.down;
@@ -3060,12 +3014,6 @@ function updateVoteUI(root = document) {
 function castVote(key, v) {
   const cur = (votesMap[key] || {})[myId] || 0;
   const nv = cur === v ? 0 : v;
-  if (isSoloMode) {
-    votesMap[key] = votesMap[key] || {};
-    if (nv) votesMap[key][myId] = nv; else delete votesMap[key][myId];
-    updateVoteUI();
-    return;
-  }
   if (!gameState.gameId) return;
   set(ref(db, `rooms/${activeRoomId}/games/${gameState.gameId}/votes/${key}/${myId}`), nv === 0 ? null : nv)
     .catch(() => toast("Your vote didn't send"));
@@ -3119,7 +3067,7 @@ function renderResultsStage(force) {
         <div class="reveal-btns">
           <button type="button" id="res-rerank-btn" class="secondary">Re-rank</button>
           ${host
-            ? `<button type="button" id="res-lobby-btn" class="mint reveal-next">${isSoloMode ? "Play again" : "Back to lobby"}</button>`
+            ? `<button type="button" id="res-lobby-btn" class="mint reveal-next">Back to lobby</button>`
             : `<span class="reveal-wait">The host takes everyone back to the lobby</span>`}
         </div>
       </div>
@@ -3142,7 +3090,7 @@ function renderResultsStage(force) {
   });
   document.getElementById("res-rerank-btn").onclick = () => renderResultsStage(true);
   const lb = document.getElementById("res-lobby-btn");
-  if (lb) lb.onclick = () => { if (isSoloMode) startSoloTestGame(); else update(gameRef, { status: "lobby", round: 0 }); };
+  if (lb) lb.onclick = () => { update(gameRef, { status: "lobby", round: 0 }); };
 }
 
 /* ---------- Timer + auto-submit ---------- */
@@ -3160,10 +3108,8 @@ setInterval(() => {
   if (left > 0 && left <= 5 && left !== lastTickSec) { lastTickSec = left; playTone(880, 0.06, "triangle"); }
   if (left > 5) lastTickSec = -1;
   barFill.style.width = Math.min(100, (leftMs / Math.max(1000, gameState.endTime - roundStartTs)) * 100) + "%";
-  if (!isSoloMode) {
-    checkAutoAdvanceRound(); // watchdog: never rely on a single event firing
-    if (left === 0 && now() > gameState.endTime + (isHost() ? 4000 : 9000)) requestAdvance();
-  }
+  checkAutoAdvanceRound(); // watchdog: never rely on a single event firing
+  if (left === 0 && now() > gameState.endTime + (isHost() ? 4000 : 9000)) requestAdvance();
   if (left === 0 && !hasSubmittedThisRound && inGame()) {
     const isDrawRound = gameState.round % 2 === 1;
     if (isDrawRound && activeCanvasRef && document.getElementById("board")) {
