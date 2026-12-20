@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Breach! — demolition physics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+<style>
+  :root { --ink:#ffe9c9; --card:#241a38; --hot:#ff8a3d; --teal:#5ff0d0; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#120c1d; color:var(--ink); font-family:"Trebuchet MS",Verdana,sans-serif; overflow:hidden; touch-action:none; -webkit-user-select:none; user-select:none; }
+  #wrap { position:relative; width:100%; height:100%; display:flex; align-items:center; justify-content:center; }
+  canvas { max-width:100%; max-height:100%; aspect-ratio:960/540; touch-action:none; background:#2b1b4d; }
+  .overlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(14,8,24,.72); }
+  .overlay.on { display:flex; }
+  .card { background:var(--card); padding:24px 28px; width:min(430px,92vw); border-left:6px solid var(--hot);
+          clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px)); }
+  h1,h2 { margin:0 0 8px; font-family:Impact,"Arial Narrow",sans-serif; font-weight:normal; letter-spacing:1.5px; text-transform:uppercase; }
+  h1 { font-size:46px; color:var(--hot); line-height:1; } h2 { font-size:30px; color:var(--teal); }
+  p { line-height:1.45; margin:6px 0 12px; color:#d9c8e8; } b { color:var(--ink); }
+  button { font:inherit; font-weight:bold; width:100%; margin-top:8px; padding:12px; background:var(--hot); color:#241a38; border:0; cursor:pointer; letter-spacing:.5px; }
+  button.alt { background:#3a2a58; color:var(--ink); }
+  button:hover { filter:brightness(1.1); } button:active { transform:translateY(2px); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="960" height="540"></canvas>
+  <div class="overlay on" id="menu"><div class="card">
+    <h1>Breach!</h1>
+    <p>An enemy compound is powering up. Drag back from your mortar, release, and bring the walls down on its <b>reactors</b>. Kill every reactor to clear the base.</p>
+    <p><b>Tap mid-flight</b> to split the shell into a cluster of three. Every base adds new materials: glass, wood, stone, steel, and explosive crates you can use against them.</p>
+    <p id="best"></p>
+    <button id="start">Begin demolition</button>
+  </div></div>
+  <div class="overlay" id="won"><div class="card"><h2>Base breached</h2><p id="wonInfo"></p><button id="next">Next base</button></div></div>
+  <div class="overlay" id="lost"><div class="card"><h2>Out of shells</h2><p id="lostInfo"></p>
+    <button id="retry">Retry this base</button><button class="alt" id="restart">Restart from base 1</button></div></div>
+</div>
+
+<script>
+(() => {
+const { Engine, Bodies, Body, Events, Composite } = Matter;
+const W = 960, H = 540, GY = 500;
+const ANCHOR = { x:150, y:400 }, MAXPULL = 100, PULL_K = .24, GRAV = .278, K_DMG = .5;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+let best = 0;
+try { best = +localStorage.getItem('breach_best') || 0; } catch (e) {}
+if (best) $('best').textContent = 'Best: base ' + best;
+
+const MAT = {
+  glass: { d:.0018, hp:16,  pts:20,  res:1 },
+  wood:  { d:.002,  hp:50,  pts:40,  res:1 },
+  stone: { d:.004,  hp:130, pts:80,  res:.7 },
+  steel: { d:.0075, hp:280, pts:150, res:.35 },
+  tnt:   { d:.002,  hp:20,  pts:100, res:1 },
+};
+const UNLOCK = { 2:'New: TNT crates. Hit one and everything nearby blows.', 3:'New: stone. Tougher than wood, heavier when it falls.',
+                 5:'New: steel plating. Almost unbreakable, so break what holds it up.', 6:'Wind is picking up. Watch the arrow.' };
+
+let engine, level = 1, score = 0, scoreAtStart = 0, shotsLeft = 0, wind = 0, st = 'menu', simTime = 0, betweenT = 0, endT = 0, endShown = false;
+let birds = [], birdPos = { ...ANCHOR }, dragging = false, parts = [], shake = 0, banner = null, rs = 1, tAnim = 0;
+
+const rng = () => { rs |= 0; rs = rs + 0x6D2B79F5 | 0; let t = Math.imul(rs ^ rs >>> 15, 1 | rs); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+function pickMat(L) {
+  const w = { wood:Math.max(6 - L * .4, 2.5), glass:L < 9 ? 3 : 2, stone:L >= 3 ? Math.min((L - 2) * 1.2, 6) : 0, steel:L >= 5 ? Math.min(L - 4, 5) : 0 };
+  let t = 0; for (const k in w) t += w[k];
+  let r = rng() * t; for (const k in w) { r -= w[k]; if (r <= 0) return k; }
+  return 'wood';
+}
+function block(x, y, w, h, mat, hpMul = 1) {
+  const m = MAT[mat];
+  const b = Bodies.rectangle(x, y, w, h, { density:m.d, friction:.7, frictionStatic:1, restitution:.05 });
+  b.g = { kind:'block', mat, w, h, hp:m.hp * hpMul, max:m.hp * hpMul };
+  Composite.add(engine.world, b);
+}
+function reactor(x, y, r, hp, core) {
+  const b = Bodies.circle(x, y, r, { density:.002, friction:.5, restitution:.1 });
+  b.g = { kind:'target', r, hp, max:hp, core };
+  Composite.add(engine.world, b);
+}
+
+function buildLevel() {
+  const L = level; rs = L * 7919;
+  engine = Engine.create({ positionIterations:8, velocityIterations:6 });
+  const ground = Bodies.rectangle(W / 2, GY + 40, W * 3, 80, { isStatic:true, friction:1 });
+  ground.g = { kind:'ground' };
+  Composite.add(engine.world, ground);
+  Events.on(engine, 'collisionStart', onCollide);
+
+  const floors = Math.min(1 + Math.floor((L - 1) / 2), 6);
+  const bays = Math.min(2 + Math.floor((L - 1) / 4), 4);
+  const BW = 74, PH = 60, BH = 14, total = bays * BW + 14, x0 = W - 70 - total;
+  const hpMul = 1 + L * .04, free = [];
+  for (let f = 0; f < floors; f++) {
+    const yb = GY - f * (PH + BH);
+    for (let i = 0; i <= bays; i++) block(x0 + 7 + i * BW, yb - PH / 2, 14, PH, pickMat(L), hpMul);
+    block(x0 + total / 2, yb - PH - BH / 2 - .5, total, BH, pickMat(L), hpMul);
+    for (let i = 0; i < bays; i++) free.push({ x:x0 + 7 + (i + .5) * BW, y:yb - 16 });
+  }
+  for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
+  const raiders = Math.min(Math.ceil(L / 2), free.length), rhp = 14 + L * 2;
+  for (let i = 0; i < raiders; i++) reactor(free[i].x, free[i].y, 15, rhp, false);
+  if (L >= 2) {
+    const tnt = Math.min(1 + Math.floor(L / 4), 3);
+    for (let i = raiders; i < raiders + tnt && i < free.length; i++) block(free[i].x, free[i].y + 2, 26, 26, 'tnt');
+  }
+  reactor(x0 + total / 2, GY - floors * (PH + BH) - 22, 20, rhp * 2.2, true);
+  if (L >= 6) block(x0 - 48, GY - (50 + L * 4), 18, 100 + L * 8, L >= 8 ? 'steel' : 'stone', hpMul);
+
+  shotsLeft = Math.max(4, 8 - Math.floor((L - 1) / 3));
+  wind = L >= 6 ? (rng() * 2 - 1) * Math.min((L - 5) * .25, 1.8) : 0;
+  simTime = 0; birds = []; parts = []; dragging = false; scoreAtStart = score;
+  banner = UNLOCK[L] ? { text:UNLOCK[L], t:4.5 } : null;
+  loadShell();
+}
+function loadShell() { st = 'aim'; birdPos = { ...ANCHOR }; dragging = false; }
+
+function onCollide(e) {
+  if (simTime < 1.5) return;
+  for (const p of e.pairs) {
+    const a = p.bodyA, b = p.bodyB;
+    const rel = Math.hypot(a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y);
+    if (rel < 3.5) continue;
+    hit(a, b, rel); hit(b, a, rel);
+  }
+}
+function hit(x, o, rel) {
+  if (!x.g || x.g.hp == null) return;
+  x.g.hp -= rel * (o.isStatic ? 1.5 : o.mass) * K_DMG;
+}
+
+function addShell(x, y, vx, vy, r) {
+  const b = Bodies.circle(x, y, r, { density:.008, friction:.5, restitution:.25, collisionFilter:{ group:-1 } });
+  b.g = { kind:'bird', r, born:simTime, done:0, split:false, trail:[] };
+  Body.setVelocity(b, { x:vx, y:vy });
+  Composite.add(engine.world, b); birds.push(b);
+}
+function spark(x, y, color, n, sp = 5) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = Math.random() * sp; parts.push({ x, y, vx:Math.cos(a) * s, vy:Math.sin(a) * s - 1.5, life:.5 + Math.random() * .6, color }); }
+}
+function explode(x, y) {
+  shake = 14; spark(x, y, '#ffb347', 50, 9); spark(x, y, '#fff2b0', 20, 6);
+  for (const o of Composite.allBodies(engine.world)) {
+    if (o.isStatic || !o.g) continue;
+    const dx = o.position.x - x, dy = o.position.y - y, d = Math.hypot(dx, dy);
+    if (d > 150) continue;
+    const f = 1 - d / 150, n = d || 1;
+    if (o.g.hp != null) o.g.hp -= 130 * f * (o.g.mat ? MAT[o.g.mat].res : 1);
+    Body.applyForce(o, o.position, { x:dx / n * o.mass * .03 * f, y:(dy / n - .4) * o.mass * .03 * f });
+  }
+}
+
+// ---------- input ----------
+const toWorld = e => { const r = cv.getBoundingClientRect(); return { x:(e.clientX - r.left) * W / r.width, y:(e.clientY - r.top) * H / r.height }; };
+function movePull(p) {
+  let dx = p.x - ANCHOR.x, dy = p.y - ANCHOR.y; const d = Math.hypot(dx, dy);
+  if (d > MAXPULL) { dx *= MAXPULL / d; dy *= MAXPULL / d; }
+  birdPos = { x:ANCHOR.x + dx, y:ANCHOR.y + dy };
+}
+cv.addEventListener('pointerdown', e => {
+  const p = toWorld(e);
+  if (st === 'aim' && Math.hypot(p.x - ANCHOR.x, p.y - ANCHOR.y) < 140) { dragging = true; cv.setPointerCapture(e.pointerId); movePull(p); }
+  else if (st === 'fly') split();
+});
+cv.addEventListener('pointermove', e => { if (dragging) movePull(toWorld(e)); });
+addEventListener('pointerup', () => {
+  if (!dragging) return; dragging = false;
+  const dx = ANCHOR.x - birdPos.x, dy = ANCHOR.y - birdPos.y, d = Math.hypot(dx, dy);
+  if (d < 14) { birdPos = { ...ANCHOR }; return; }
+  addShell(ANCHOR.x + dx / d * 54, ANCHOR.y + dy / d * 54, dx * PULL_K, dy * PULL_K, 13);
+  shotsLeft--; st = 'fly'; shake = 5; spark(ANCHOR.x + dx / d * 54, ANCHOR.y + dy / d * 54, '#ffd37a', 12, 4);
+});
+function split() {
+  const l = birds[0];
+  if (!l || l.g.split || simTime - l.g.born < .15) return;
+  l.g.split = true;
+  const sp = Math.hypot(l.velocity.x, l.velocity.y), a = Math.atan2(l.velocity.y, l.velocity.x);
+  [-.18, .18].forEach(o => addShell(l.position.x, l.position.y, Math.cos(a + o) * sp, Math.sin(a + o) * sp, 9));
+}
+
+// ---------- simulation ----------
+function step(dt) {
+  Engine.update(engine, 1000 / 60);
+  simTime += dt; tAnim += dt; shake *= .88;
+  if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
+  let targets = 0;
+  for (const b of Composite.allBodies(engine.world)) {
+    const g = b.g; if (!g || b.isStatic) continue;
+    if (g.kind === 'bird') {
+      if (wind) Body.setVelocity(b, { x:b.velocity.x + wind * .01, y:b.velocity.y });
+      g.trail.push({ x:b.position.x, y:b.position.y }); if (g.trail.length > 14) g.trail.shift();
+      continue;
+    }
+    if (b.position.x > W + 300 || b.position.x < -300 || b.position.y > H + 250) g.hp = 0;
+    if (g.hp <= 0) {
+      Composite.remove(engine.world, b);
+      const { x, y } = b.position;
+      if (g.kind === 'block') {
+        score += MAT[g.mat].pts;
+        spark(x, y, { glass:'#9fe8ff', wood:'#c98a52', stone:'#9a95a8', steel:'#8fb0d6', tnt:'#ff6a3d' }[g.mat], g.mat === 'glass' ? 14 : 9);
+        if (g.mat === 'tnt') explode(x, y);
+      } else { score += g.core ? 1500 : 500; spark(x, y, '#5ff0d0', 26, 7); shake = Math.max(shake, 7); }
+    } else if (g.kind === 'target') targets++;
+  }
+  if (st === 'fly') {
+    let all = true;
+    for (const b of birds) {
+      const age = simTime - b.g.born;
+      if (!b.g.done && ((age > .8 && b.speed < 1.2) || age > 4.5 || b.position.x > W + 100 || b.position.x < -100)) b.g.done = simTime;
+      if (!b.g.done) all = false;
+    }
+    if (all) { st = 'between'; betweenT = 0; }
+  }
+  for (const b of birds.slice()) if (b.g.done && simTime - b.g.done > 1.2) { Composite.remove(engine.world, b); birds.splice(birds.indexOf(b), 1); }
+
+  if (st !== 'won' && st !== 'lost' && simTime > 1.6 && targets === 0) { st = 'won'; endT = 0; }
+  else if (st === 'between') {
+    betweenT += dt;
+    if (shotsLeft > 0 && betweenT > .7) loadShell();
+    else if (shotsLeft === 0 && betweenT > 3.5) { st = 'lost'; endT = 0; }
+  }
+  if ((st === 'won' || st === 'lost') && (endT += dt) > 1.2 && !endShown) showEnd();
+  for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += .22; p.life -= dt; }
+  parts = parts.filter(p => p.life > 0);
+}
+function showEnd() {
+  endShown = true;
+  if (st === 'won') {
+    const bonus = shotsLeft * 1000; score += bonus;
+    if (level > best) { best = level; try { localStorage.setItem('breach_best', best); } catch (e) {} }
+    const nxt = UNLOCK[level + 1] ? ' ' + UNLOCK[level + 1] : ' Expect taller, tougher walls.';
+    $('wonInfo').textContent = 'Spare shell bonus: ' + bonus + '. Score: ' + score + '.' + nxt;
+    $('won').classList.add('on');
+  } else {
+    $('lostInfo').textContent = 'Reactors still online at base ' + level + '. Score: ' + score + '.';
+    $('lost').classList.add('on');
+  }
+}
+function begin() { endShown = false; ['won', 'lost', 'menu'].forEach(i => $(i).classList.remove('on')); buildLevel(); }
+$('start').onclick = () => { level = 1; score = 0; begin(); };
+$('next').onclick = () => { level++; begin(); };
+$('retry').onclick = () => { score = scoreAtStart; begin(); };
+$('restart').onclick = () => { level = 1; score = 0; begin(); };
+
+// ---------- drawing ----------
+const MESA = [[.0, 330, '#3b2457', 70, .006], [.3, 390, '#4a2a5e', 55, .009]];
+function drawBg() {
+  const g = ctx.createLinearGradient(0, 0, 0, GY);
+  g.addColorStop(0, '#231545'); g.addColorStop(.55, '#a23b5a'); g.addColorStop(1, '#ff9a4a');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffd08a'; ctx.beginPath(); ctx.arc(700, 330, 60, 0, 6.283); ctx.fill();
+  for (const [ph, base, col, amp, fr] of MESA) {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, GY);
+    for (let x = 0; x <= W; x += 16) { const s = Math.sin(x * fr + ph * 20); ctx.lineTo(x, base - (s > .3 ? amp : amp * (s + .7) * .6)); }
+    ctx.lineTo(W, GY); ctx.fill();
+  }
+  ctx.fillStyle = '#1a1226'; ctx.fillRect(0, GY, W, H);
+  ctx.fillStyle = '#3a2a58'; ctx.fillRect(0, GY, W, 5);
+}
+function drawBlock(g) {
+  const w = g.w, h = g.h, x = -w / 2, y = -h / 2, f = g.hp / g.max, long = w > h;
+  switch (g.mat) {
+    case 'glass':
+      ctx.fillStyle = 'rgba(150,230,255,.42)'; ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = 'rgba(230,252,255,.9)'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+      ctx.beginPath(); ctx.moveTo(x + 2, y + h * .75); ctx.lineTo(x + Math.min(w, h * 2), y + 2); ctx.stroke(); break;
+    case 'wood':
+      ctx.fillStyle = '#b9763f'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#d89a5c'; ctx.fillRect(x, y, w, 3);
+      ctx.strokeStyle = '#8a5429'; ctx.lineWidth = 1; ctx.beginPath();
+      if (long) { ctx.moveTo(x, y + h * .5); ctx.lineTo(x + w, y + h * .5); } else { ctx.moveTo(x + w * .3, y); ctx.lineTo(x + w * .3, y + h); ctx.moveTo(x + w * .7, y); ctx.lineTo(x + w * .7, y + h); }
+      ctx.stroke(); break;
+    case 'stone':
+      ctx.fillStyle = '#7f7a8c'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#a39eb3'; ctx.fillRect(x, y, w, 3);
+      ctx.strokeStyle = '#5c576a'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let i = 1; i < 3; i++) { if (long) { ctx.moveTo(x + w * i / 3, y); ctx.lineTo(x + w * i / 3, y + h); } else { ctx.moveTo(x, y + h * i / 3); ctx.lineTo(x + w, y + h * i / 3); } }
+      ctx.stroke(); break;
+    case 'steel':
+      ctx.fillStyle = '#4f6a8a'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#8fb0d6'; ctx.fillRect(x, y, w, 3);
+      ctx.fillStyle = '#2b3c52'; ctx.fillRect(x, y + h - 3, w, 3); ctx.fillStyle = '#d7e8f8';
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(long ? s * (w / 2 - 6) : 0, long ? 0 : s * (h / 2 - 6), 1.8, 0, 6.283); ctx.fill(); }
+      break;
+    case 'tnt':
+      ctx.fillStyle = '#d6432e'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#f2c230'; ctx.fillRect(x, -4, w, 8);
+      ctx.fillStyle = '#241a38'; ctx.font = 'bold 8px Verdana'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('TNT', 0, 0);
+      ctx.fillStyle = '#ffd37a'; ctx.beginPath(); ctx.arc(0, y - 3 + Math.sin(tAnim * 20) * 1, 2.5, 0, 6.283); ctx.fill(); break;
+  }
+  ctx.strokeStyle = 'rgba(20,10,30,.8)'; ctx.lineWidth = 1.5;
+  if (f < .66) { ctx.beginPath(); ctx.moveTo(x + 1, y + h * .3); ctx.lineTo(0, 0); ctx.lineTo(x + w * .6, y + h - 1); ctx.stroke(); }
+  if (f < .33) { ctx.beginPath(); ctx.moveTo(x + w - 1, y + 1); ctx.lineTo(x + w * .3, y + h * .6); ctx.stroke(); }
+}
+function drawReactor(g) {
+  const r = g.r, f = g.hp / g.max;
+  ctx.fillStyle = '#2a1f3d'; ctx.strokeStyle = '#5ff0d0'; ctx.lineWidth = 3;
+  ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + .52; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke();
+  const pulse = .55 + Math.sin(tAnim * 5) * .08, gl = ctx.createRadialGradient(0, 0, 1, 0, 0, r * pulse);
+  gl.addColorStop(0, '#e6fff9'); gl.addColorStop(1, '#18c9a6');
+  ctx.globalAlpha = f < .5 && Math.random() < .3 ? .3 : 1;
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, r * pulse, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
+  if (g.core) { ctx.save(); ctx.rotate(tAnim * 1.6); for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, r * 1.25, i * 2.09, i * 2.09 + 1.1); ctx.stroke(); } ctx.restore(); }
+}
+function drawShell(x, y, r) {
+  ctx.fillStyle = '#2f2a3f'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r - 2, 0, 6.283); ctx.stroke();
+  ctx.fillStyle = '#ffd37a'; ctx.beginPath(); ctx.arc(x - r * .3, y - r * .3, r * .2, 0, 6.283); ctx.fill();
+}
+function drawCannon(ang, pw) {
+  ctx.fillStyle = '#2a1c3a'; ctx.fillRect(ANCHOR.x - 52, ANCHOR.y + 26, 104, GY - ANCHOR.y - 26);
+  ctx.fillStyle = '#4a3470'; ctx.fillRect(ANCHOR.x - 52, ANCHOR.y + 26, 104, 7);
+  ctx.save(); ctx.translate(ANCHOR.x, ANCHOR.y); ctx.rotate(ang);
+  ctx.fillStyle = '#5a5f80'; ctx.fillRect(-8, -12, 62, 24); ctx.fillStyle = '#7e84a8'; ctx.fillRect(-8, -12, 62, 5);
+  ctx.fillStyle = '#ff8a3d'; ctx.fillRect(46, -14, 8, 28); ctx.restore();
+  ctx.fillStyle = '#ffb36b'; ctx.beginPath(); ctx.arc(ANCHOR.x, ANCHOR.y, 18, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#2a1c3a'; ctx.beginPath(); ctx.arc(ANCHOR.x, ANCHOR.y, 7, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#120c1d'; ctx.fillRect(ANCHOR.x - 40, ANCHOR.y + 40, 80, 9);
+  ctx.fillStyle = pw < .5 ? '#5ff0d0' : pw < .8 ? '#ffd37a' : '#ff5a3d'; ctx.fillRect(ANCHOR.x - 40, ANCHOR.y + 40, 80 * pw, 9);
+}
+function render() {
+  ctx.save();
+  if (shake > .5) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+  drawBg();
+  if (!engine) { ctx.restore(); return; }
+  const dx = ANCHOR.x - birdPos.x, dy = ANCHOR.y - birdPos.y, d = Math.hypot(dx, dy);
+  const ang = d > 8 ? Math.atan2(dy, dx) : -.5, pw = Math.min(d / MAXPULL, 1);
+  drawCannon(ang, pw);
+  if (st === 'aim') {
+    const ux = Math.cos(ang), uy = Math.sin(ang);
+    drawShell(ANCHOR.x + ux * 52, ANCHOR.y + uy * 52, 13);
+    if (dragging) {
+      let x = ANCHOR.x + ux * 54, y = ANCHOR.y + uy * 54, vx = dx * PULL_K, vy = dy * PULL_K;
+      ctx.fillStyle = 'rgba(255,233,201,.7)';
+      for (let i = 0; i < 48; i++) { x += vx; y += vy; vy += GRAV; if (i % 4 === 3) { ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 6.283); ctx.fill(); } }
+      ctx.strokeStyle = 'rgba(255,138,61,.6)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ANCHOR.x, ANCHOR.y); ctx.lineTo(birdPos.x, birdPos.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#ff8a3d'; ctx.beginPath(); ctx.arc(birdPos.x, birdPos.y, 6, 0, 6.283); ctx.fill();
+    }
+  }
+  for (const b of Composite.allBodies(engine.world)) {
+    const g = b.g; if (!g || b.isStatic) continue;
+    if (g.kind === 'bird') {
+      ctx.strokeStyle = 'rgba(255,170,90,.5)'; ctx.lineWidth = g.r * .8; ctx.lineCap = 'round'; ctx.beginPath();
+      g.trail.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.lineCap = 'butt';
+      drawShell(b.position.x, b.position.y, g.r); continue;
+    }
+    ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle);
+    if (g.kind === 'block') drawBlock(g); else drawReactor(g);
+    ctx.restore();
+  }
+  for (const p of parts) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+  ctx.globalAlpha = 1;
+
+  // shells in reserve
+  const waiting = st === 'aim' ? shotsLeft - 1 : shotsLeft;
+  for (let i = 0; i < waiting; i++) drawShell(40 + i * 28, GY + 26, 10);
+
+  // HUD
+  ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffe9c9';
+  ctx.font = '34px Impact, "Arial Narrow", sans-serif'; ctx.fillText('BASE ' + String(level).padStart(2, '0'), 18, 10);
+  ctx.font = 'bold 15px "Trebuchet MS", Verdana, sans-serif'; ctx.fillText('SCORE ' + score, 20, 50);
+  let left = 0; for (const b of Composite.allBodies(engine.world)) if (b.g && b.g.kind === 'target') left++;
+  ctx.textAlign = 'right'; ctx.fillText('REACTORS ' + left + '   SHELLS ' + shotsLeft, W - 18, 16);
+  if (wind) {
+    const len = wind * 28, s = Math.sign(wind), x = W - 60;
+    ctx.fillText('WIND', W - 100, 40); ctx.strokeStyle = '#5ff0d0'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x, 48); ctx.lineTo(x + len, 48); ctx.lineTo(x + len - 6 * s, 43); ctx.moveTo(x + len, 48); ctx.lineTo(x + len - 6 * s, 53); ctx.stroke();
+  }
+  ctx.textAlign = 'center';
+  if (banner) {
+    ctx.globalAlpha = Math.min(1, banner.t); ctx.font = 'bold 17px "Trebuchet MS", Verdana, sans-serif';
+    const tw = ctx.measureText(banner.text).width + 36; ctx.fillStyle = 'rgba(20,10,32,.8)'; ctx.fillRect(W / 2 - tw / 2, 90, tw, 38);
+    ctx.fillStyle = '#ffd37a'; ctx.fillText(banner.text, W / 2, 100); ctx.globalAlpha = 1;
+  }
+  if (st === 'aim' && !dragging && level === 1 && simTime < 8) { ctx.font = 'bold 16px Verdana'; ctx.fillStyle = '#ffe9c9'; ctx.fillText('Drag back from the mortar, then release', ANCHOR.x + 150, ANCHOR.y - 110); }
+  if (st === 'won') { ctx.font = '60px Impact, "Arial Narrow", sans-serif'; ctx.fillStyle = '#5ff0d0'; ctx.fillText('BREACHED', W / 2, 200); }
+  ctx.restore();
+}
+
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, .1); last = now;
+  if (engine && st !== 'menu') { acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 4) { step(1 / 60); acc -= 1 / 60; } }
+  render(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
