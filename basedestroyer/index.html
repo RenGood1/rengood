@@ -89,6 +89,11 @@ function buildLevel() {
   const ground = Bodies.rectangle(W / 2, GY + 40, W * 3, 80, { isStatic:true, friction:1 });
   ground.g = { kind:'ground' };
   Composite.add(engine.world, ground);
+  for (const wx of [-25, W + 25]) {
+    const wall = Bodies.rectangle(wx, GY - 600, 50, 1800, { isStatic:true, friction:.1, restitution:.1 });
+    wall.g = { kind:'ground' };
+    Composite.add(engine.world, wall);
+  }
   Events.on(engine, 'collisionStart', onCollide);
 
   const floors = Math.min(1 + Math.floor((L - 1) / 2), 6);
@@ -102,7 +107,7 @@ function buildLevel() {
     for (let i = 0; i < bays; i++) free.push({ x:x0 + 7 + (i + .5) * BW, y:yb - 16 });
   }
   for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
-  const raiders = Math.min(Math.ceil(L / 2), free.length), rhp = 14 + L * 2;
+  const raiders = Math.min(Math.ceil(L / 2), free.length), rhp = 8 + L;
   for (let i = 0; i < raiders; i++) reactor(free[i].x, free[i].y, 15, rhp, false);
   if (L >= 2) {
     const tnt = Math.min(1 + Math.floor(L / 4), 3);
@@ -124,13 +129,14 @@ function onCollide(e) {
   for (const p of e.pairs) {
     const a = p.bodyA, b = p.bodyB;
     const rel = Math.hypot(a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y);
-    if (rel < 3.5) continue;
+    if (rel < 2.5) continue;
     hit(a, b, rel); hit(b, a, rel);
   }
 }
 function hit(x, o, rel) {
   if (!x.g || x.g.hp == null) return;
-  x.g.hp -= rel * (o.isStatic ? 1.5 : o.mass) * K_DMG;
+  const vuln = x.g.kind === 'target' ? 3 : 1;
+  x.g.hp -= rel * (o.isStatic ? 3 : o.mass) * K_DMG * vuln;
 }
 
 function addShell(x, y, vx, vy, r) {
@@ -150,7 +156,7 @@ function explode(x, y) {
     if (d > 150) continue;
     const f = 1 - d / 150, n = d || 1;
     if (o.g.hp != null) o.g.hp -= 130 * f * (o.g.mat ? MAT[o.g.mat].res : 1);
-    Body.applyForce(o, o.position, { x:dx / n * o.mass * .03 * f, y:(dy / n - .4) * o.mass * .03 * f });
+    Body.applyForce(o, o.position, { x:dx / n * o.mass * .017 * f, y:(dy / n - .4) * o.mass * .017 * f });
   }
 }
 
