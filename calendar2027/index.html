@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Disappointing Affirmations — Calendar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg: #121316;
+      --surface: #1b1d22;
+      --surface-2: #24272e;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #2e323b;
+      --paper: #fdfdfc;
+      --ink: #1e1e1e;
+      --ca: #ef4444;
+      --us: #3b82f6;
+      --nl: #f97316;
+      --uk: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Top controls */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    button:hover {
+      background: var(--surface-2);
+      border-color: #4b5563;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .year-label {
+      font-size: 1rem;
+      font-weight: 600;
+      min-width: 56px;
+      text-align: center;
+      color: var(--text);
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .pill.active {
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .pill[data-country="CA"].active { background: rgba(239, 68, 68, 0.25); border-color: var(--ca); }
+    .pill[data-country="US"].active { background: rgba(59, 130, 246, 0.25); border-color: var(--us); }
+    .pill[data-country="NL"].active { background: rgba(249, 115, 22, 0.25); border-color: var(--nl); }
+    .pill[data-country="UK"].active { background: rgba(168, 85, 247, 0.25); border-color: var(--uk); }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot-CA { background: var(--ca); }
+    .dot-US { background: var(--us); }
+    .dot-NL { background: var(--nl); }
+    .dot-UK { background: var(--uk); }
+
+    /* Disappointing Affirmations Card */
+    .card {
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .hero {
+      position: relative;
+      min-height: 360px;
+      padding: 48px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 28px;
+      background-size: cover;
+      background-position: center;
+      overflow: hidden;
+    }
+
+    /* Subtle dark vignette so white serif text pops like a real photo */
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at center, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.52) 100%),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.32));
+      pointer-events: none;
+    }
+
+    /* Soft atmospheric horizon + grain */
+    .hero::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 44%;
+      background: linear-gradient(to top, rgba(18, 28, 16, 0.55), transparent);
+      pointer-events: none;
+    }
+
+    .quote-line {
+      position: relative;
+      z-index: 1;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(2rem, 5vw, 3.35rem);
+      font-weight: 500;
+      line-height: 1.15;
+      color: #ffffff;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+      max-width: 780px;
+    }
+
+    .quote-line.sub {
+      font-size: clamp(1.85rem, 4.4vw, 2.9rem);
+    }
+
+    .card-footer {
+      background: var(--paper);
+      padding: 20px 32px 24px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .footer-month {
+      font-size: clamp(1.8rem, 3.6vw, 2.6rem);
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .footer-date {
+      text-align: center;
+      line-height: 1.05;
+    }
+
+    .footer-weekday {
+      font-size: 1.25rem;
+      color: #374151;
+    }
+
+    .footer-daynum {
+      font-size: 2.3rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .footer-brand {
+      text-align: right;
+      font-size: 1.2rem;
+      line-height: 1.15;
+      color: #27272a;
+    }
+
+    /* Monthly Grid */
+    .calendar-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .day {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-height: 86px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.15s;
+    }
+
+    .day.empty {
+      background: transparent;
+      border-color: transparent;
+      min-height: 0;
+    }
+
+    .day.today {
+      border-color: #facc15;
+      box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.35);
+    }
+
+    .day-num {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .today-badge {
+      font-size: 0.65rem;
+      background: #facc15;
+      color: #111827;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .hol-tag {
+      font-size: 0.68rem;
+      line-height: 1.25;
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: #fff;
+      word-break: break-word;
+    }
+
+    .hol-CA { background: rgba(239, 68, 68, 0.25); border-left: 2px solid var(--ca); }
+    .hol-US { background: rgba(59, 130, 246, 0.25); border-left: 2px solid var(--us); }
+    .hol-NL { background: rgba(249, 115, 22, 0.25); border-left: 2px solid var(--nl); }
+    .hol-UK { background: rgba(168, 85, 247, 0.25); border-left: 2px solid var(--uk); }
+
+    /* Holiday summary list */
+    .holiday-list {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+
+    .holiday-list h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+
+    .hol-items {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 10px;
+    }
+
+    .hol-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.86rem;
+      padding: 8px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .hol-item-date {
+      font-weight: 600;
+      color: #f3f4f6;
+      min-width: 52px;
+    }
+
+    .hol-item-name {
+      color: #d1d5db;
+    }
+
+    .hol-item-countries {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .empty-msg {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 680px) {
+      .hero { min-height: 290px; padding: 36px 20px; }
+      .card-footer { padding: 16px 18px; }
+      .day { min-height: 64px; padding: 5px; }
+      .hol-tag { font-size: 0.62rem; }
+      .footer-brand { font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="toolbar">
+      <div class="nav-group">
+        <button id="prevBtn" title="Previous month">&larr; Prev</button>
+        <button id="todayBtn">Today</button>
+        <button id="nextBtn" title="Next month">Next &rarr;</button>
+        <span class="year-label" id="yearLabel"></span>
+      </div>
+
+      <div class="filters" id="filters">
+        <div class="pill active" data-country="CA"><span class="dot dot-CA"></span>Canada</div>
+        <div class="pill active" data-country="US"><span class="dot dot-US"></span>US</div>
+        <div class="pill active" data-country="NL"><span class="dot dot-NL"></span>Netherlands</div>
+        <div class="pill active" data-country="UK"><span class="dot dot-UK"></span>UK</div>
+      </div>
+    </div>
+
+    <!-- Disappointing Affirmations monthly card -->
+    <div class="card">
+      <div class="hero" id="hero">
+        <div class="quote-line" id="quoteTop"></div>
+        <div class="quote-line sub" id="quoteBottom"></div>
+      </div>
+      <div class="card-footer">
+        <div class="footer-month" id="footerMonth"></div>
+        <div class="footer-date">
+          <div class="footer-weekday" id="footerWeekday"></div>
+          <div class="footer-daynum" id="footerDaynum"></div>
+        </div>
+        <div class="footer-brand">
+          Disappointing<br />Affirmations
+        </div>
+      </div>
+    </div>
+
+    <!-- Monthly calendar grid -->
+    <div class="calendar-panel">
+      <div class="weekdays">
+        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div>
+        <div>Thu</div><div>Fri</div><div>Sat</div>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <!-- Holiday list for selected month -->
+    <div class="holiday-list">
+      <h2 id="listHeading">Holidays this month</h2>
+      <div class="hol-items" id="holItems"></div>
+    </div>
+  </div>
+
+  <script>
+    const MONTHS = [
+      {
+        name: "January",
+        top: "Don’t be afraid to settle.",
+        bottom: "I mean, have you met you?",
+        bg: "linear-gradient(180deg, #4b5678 0%, #8693ab 28%, #5f6653 29%, #334022 65%, #1d2614 100%)"
+      },
+      {
+        name: "February",
+        top: "Every day is a fresh chance",
+        bottom: "to make slightly worse decisions.",
+        bg: "linear-gradient(180deg, #64748b 0%, #94a3b8 38%, #475569 39%, #1e293b 100%)"
+      },
+      {
+        name: "March",
+        top: "Believe in yourself.",
+        bottom: "Somebody has to, and everyone else is busy.",
+        bg: "linear-gradient(180deg, #52796f 0%, #84a98c 42%, #354f52 43%, #2f3e46 100%)"
+      },
+      {
+        name: "April",
+        top: "You are doing great,",
+        bottom: "assuming the bar is currently underground.",
+        bg: "linear-gradient(180deg, #3b6978 0%, #84a9ac 40%, #4c5b3f 41%, #204051 100%)"
+      },
+      {
+        name: "May",
+        top: "Bloom where you are planted.",
+        bottom: "Or just wilt dramatically like you usually do.",
+        bg: "linear-gradient(180deg, #4a6fa5 0%, #98c1d9 36%, #587246 37%, #2d4739 100%)"
+      },
+      {
+        name: "June",
+        top: "Today’s vibe is",
+        bottom: "confidently winging it with zero backup plan.",
+        bg: "linear-gradient(180deg, #6b705c 0%, #a5a58d 40%, #4f5d44 41%, #283618 100%)"
+      },
+      {
+        name: "July",
+        top: "Chase your dreams.",
+        bottom: "Not too fast though, you’ll pull a hamstring.",
+        bg: "linear-gradient(180deg, #3d5a80 0%, #98c1d9 34%, #6a7d5e 35%, #344e41 100%)"
+      },
+      {
+        name: "August",
+        top: "Not all who wander are lost.",
+        bottom: "Some of you just refuse to read the signs.",
+        bg: "linear-gradient(180deg, #7f5539 0%, #b08968 38%, #585b3f 39%, #2f3620 100%)"
+      },
+      {
+        name: "September",
+        top: "Embrace change.",
+        bottom: "It’s not like staying the same is working.",
+        bg: "linear-gradient(180deg, #5c6b73 0%, #9db4c0 35%, #6d4c3d 36%, #3a2d28 100%)"
+      },
+      {
+        name: "October",
+        top: "Be the mystery you want to see.",
+        bottom: "Mostly so no one asks follow-up questions.",
+        bg: "linear-gradient(180deg, #2b2d42 0%, #5c5f77 36%, #463f3a 37%, #1c1917 100%)"
+      },
+      {
+        name: "November",
+        top: "Be thankful for what you have.",
+        bottom: "It’s probably as good as it gets.",
+        bg: "linear-gradient(180deg, #4a4e69 0%, #9a8c98 38%, #4b3b3b 39%, #22223b 100%)"
+      },
+      {
+        name: "December",
+        top: "New year, same you.",
+        bottom: "Let’s not pretend otherwise.",
+        bg: "linear-gradient(180deg, #355070 0%, #6d597a 36%, #2f3e46 37%, #1b263b 100%)"
+      }
+    ];
+
+    const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    // --- Date helpers for floating holidays ---
+    function getEaster(year) {
+      // Anonymous Gregorian algorithm
+      const a = year % 19;
+      const b = Math.floor(year / 100);
+      const c = year % 100;
+      const d = Math.floor(b / 4);
+      const e = b % 4;
+      const f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3);
+      const h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4);
+      const k = c % 4;
+      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const month = Math.floor((h + l - 7 * m + 114) / 31) - 1;
+      const day = ((h + l - 7 * m + 114) % 31) + 1;
+      return new Date(year, month, day);
+    }
+
+    function nthWeekdayOfMonth(year, month, weekday, n) {
+      const first = new Date(year, month, 1);
+      const offset = (weekday - first.getDay() + 7) % 7;
+      return new Date(year, month, 1 + offset + (n - 1) * 7);
+    }
+
+    function lastWeekdayOfMonth(year, month, weekday) {
+      const last = new Date(year, month + 1, 0);
+      const offset = (last.getDay() - weekday + 7) % 7;
+      return new Date(year, month, last.getDate() - offset);
+    }
+
+    function addDays(date, days) {
+      const d = new Date(date);
+      d.setDate(d.getDate() + days);
+      return d;
+    }
+
+    function key(date) {
+      return `${date.getMonth()}-${date.getDate()}`;
+    }
+
+    function buildHolidays(year) {
+      const map = {};
+      const add = (date, name, country) => {
+        const k = key(date);
+        if (!map[k]) map[k] = [];
+        map[k].push({ name, country, date: new Date(date) });
+      };
+
+      const easter = getEaster(year);
+
+      // Shared fixed holidays
+      const newYear = new Date(year, 0, 1);
+      add(newYear, "New Year's Day", "CA");
+      add(newYear, "New Year's Day", "US");
+      add(newYear, "New Year's Day", "NL");
+      add(newYear, "New Year's Day", "UK");
+
+      const christmas = new Date(year, 11, 25);
+      add(christmas, "Christmas Day", "CA");
+      add(christmas, "Christmas Day", "US");
+      add(christmas, "Christmas Day", "NL");
+      add(christmas, "Christmas Day", "UK");
+
+      const boxingDay = new Date(year, 11, 26);
+      add(boxingDay, "Boxing Day", "CA");
+      add(boxingDay, "Boxing Day", "UK");
+      add(boxingDay, "2nd Christmas Day", "NL");
+
+      // Easter-based holidays
+      add(addDays(easter, -2), "Good Friday", "CA");
+      add(addDays(easter, -2), "Good Friday", "NL");
+      add(addDays(easter, -2), "Good Friday", "UK");
+      add(easter, "Easter Sunday", "NL");
+      add(addDays(easter, 1), "Easter Monday", "CA");
+      add(addDays(easter, 1), "Easter Monday", "NL");
+      add(addDays(easter, 1), "Easter Monday", "UK");
+      add(addDays(easter, 39), "Ascension Day", "NL");
+      add(addDays(easter, 49), "Whit Sunday", "NL");
+      add(addDays(easter, 50), "Whit Monday", "NL");
+
+      // Canada
+      add(nthWeekdayOfMonth(year, 1, 1, 3), "Family Day", "CA");
+      // Victoria Day: last Monday before May 25
+      const may24 = new Date(year, 4, 24);
+      const vicOffset = (may24.getDay() - 1 + 7) % 7;
+      add(new Date(year, 4, 24 - vicOffset), "Victoria Day", "CA");
+      add(new Date(year, 6, 1), "Canada Day", "CA");
+      add(nthWeekdayOfMonth(year, 8, 1, 1), "Labour Day", "CA");
+      add(new Date(year, 8, 30), "Truth & Reconciliation", "CA");
+      add(nthWeekdayOfMonth(year, 9, 1, 2), "Thanksgiving", "CA");
+      add(new Date(year, 10, 11), "Remembrance Day", "CA");
+
+      // United States
+      add(nthWeekdayOfMonth(year, 0, 1, 3), "MLK Jr. Day", "US");
+      add(nthWeekdayOfMonth(year, 1, 1, 3), "Presidents' Day", "US");
+      add(lastWeekdayOfMonth(year, 4, 1), "Memorial Day", "US");
+      add(new Date(year, 5, 19), "Juneteenth", "US");
+      add(new Date(year, 6, 4), "Independence Day", "US");
+      add(nthWeekdayOfMonth(year, 8, 1, 1), "Labor Day", "US");
+      add(nthWeekdayOfMonth(year, 9, 1, 2), "Columbus Day", "US");
+      add(new Date(year, 10, 11), "Veterans Day", "US");
+      add(nthWeekdayOfMonth(year, 10, 4, 4), "Thanksgiving", "US");
+
+      // Netherlands
+      // King's Day: April 27, or April 26 if April 27 is a Sunday
+      let kingsDay = new Date(year, 3, 27);
+      if (kingsDay.getDay() === 0) kingsDay = new Date(year, 3, 26);
+      add(kingsDay, "King's Day", "NL");
+      add(new Date(year, 4, 5), "Liberation Day", "NL");
+
+      // United Kingdom (England & Wales major bank holidays)
+      add(nthWeekdayOfMonth(year, 4, 1, 1), "Early May Bank Hol.", "UK");
+      add(lastWeekdayOfMonth(year, 4, 1), "Spring Bank Holiday", "UK");
+      add(lastWeekdayOfMonth(year, 7, 1), "Summer Bank Holiday", "UK");
+
+      return map;
+    }
+
+    // --- State ---
+    const today = new Date();
+    let viewYear = today.getFullYear();
+    let viewMonth = today.getMonth();
+    const activeCountries = new Set(["CA", "US", "NL", "UK"]);
+
+    const hero = document.getElementById("hero");
+    const quoteTop = document.getElementById("quoteTop");
+    const quoteBottom = document.getElementById("quoteBottom");
+    const footerMonth = document.getElementById("footerMonth");
+    const footerWeekday = document.getElementById("footerWeekday");
+    const footerDaynum = document.getElementById("footerDaynum");
+    const yearLabel = document.getElementById("yearLabel");
+    const grid = document.getElementById("grid");
+    const listHeading = document.getElementById("listHeading");
+    const holItems = document.getElementById("holItems");
+
+    function render() {
+      const m = MONTHS[viewMonth];
+      const holidays = buildHolidays(viewYear);
+
+      // Update Disappointing Affirmation card
+      hero.style.backgroundImage = m.bg;
+      quoteTop.textContent = m.top;
+      quoteBottom.textContent = m.bottom;
+      footerMonth.textContent = m.name;
+
+      // Show today's weekday/number if viewing current month, otherwise the 1st of that month
+      const isCurrentMonth =
+        viewYear === today.getFullYear() && viewMonth === today.getMonth();
+      const displayDate = isCurrentMonth ? today : new Date(viewYear, viewMonth, 1);
+      footerWeekday.textContent = WEEKDAYS[displayDate.getDay()];
+      footerDaynum.textContent = displayDate.getDate();
+      yearLabel.textContent = viewYear;
+
+      // Build grid
+      grid.innerHTML = "";
+      const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement("div");
+        empty.className = "day empty";
+        grid.appendChild(empty);
+      }
+
+      const monthList = [];
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const cell = document.createElement("div");
+        const isToday =
+          isCurrentMonth && d === today.getDate();
+        cell.className = "day" + (isToday ? " today" : "");
+
+        const numRow = document.createElement("div");
+        numRow.className = "day-num";
+        numRow.textContent = d;
+        if (isToday) {
+          const badge = document.createElement("span");
+          badge.className = "today-badge";
+          badge.textContent = "TODAY";
+          numRow.appendChild(badge);
+        }
+        cell.appendChild(numRow);
+
+        const dayHols = (holidays[`${viewMonth}-${d}`] || []).filter((h) =>
+          activeCountries.has(h.country)
+        );
+
+        // Group same-name holidays on the same day
+        const grouped = {};
+        for (const h of dayHols) {
+          if (!grouped[h.name]) grouped[h.name] = [];
+          grouped[h.name].push(h.country);
+        }
+
+        for (const [name, countries] of Object.entries(grouped)) {
+          const tag = document.createElement("div");
+          tag.className = `hol-tag hol-${countries[0]}`;
+          tag.textContent = `${name} (${countries.join("/")})`;
+          cell.appendChild(tag);
+          monthList.push({ day: d, name, countries });
+        }
+
+        grid.appendChild(cell);
+      }
+
+      // Render holiday list below
+      listHeading.textContent = `${m.name} ${viewYear} Holidays`;
+      holItems.innerHTML = "";
+      if (monthList.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-msg";
+        empty.textContent = "No major holidays for the selected regions this month. Just vibes.";
+        holItems.appendChild(empty);
+      } else {
+        for (const item of monthList) {
+          const el = document.createElement("div");
+          el.className = "hol-item";
+          el.innerHTML = `
+            <div class="hol-item-date">${m.name.slice(0, 3)} ${item.day}</div>
+            <div>
+              <div class="hol-item-name">${item.name}</div>
+              <div class="hol-item-countries">${item.countries.join(" · ")}</div>
+            </div>
+          `;
+          holItems.appendChild(el);
+        }
+      }
+    }
+
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      viewMonth--;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      render();
+    });
+
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      viewMonth++;
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      render();
+    });
+
+    document.getElementById("todayBtn").addEventListener("click", () => {
+      viewYear = today.getFullYear();
+      viewMonth = today.getMonth();
+      render();
+    });
+
+    document.querySelectorAll(".pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        const c = pill.dataset.country;
+        if (activeCountries.has(c)) {
+          activeCountries.delete(c);
+          pill.classList.remove("active");
+        } else {
+          activeCountries.add(c);
+          pill.classList.add("active");
+        }
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
