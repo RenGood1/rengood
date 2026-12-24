@@ -317,6 +317,42 @@ html,body{height:var(--app-h,100dvh)}
 .album-list{display:flex;flex-direction:column;gap:8px}
 .album-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:14px;padding:9px 12px}
 
+
+/* ===== Wavelength dial mode ===== */
+.wl-wrap{width:100%;max-width:580px;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 16px;background:rgba(255,255,255,.035);border:1px solid var(--border-strong);border-radius:24px;box-shadow:0 18px 50px rgba(0,0,0,.28);text-align:center;animation:rise .3s ease-out;margin-top:auto;margin-bottom:auto}
+.wl-header h3{font-size:1.18rem;color:var(--lavender);margin-bottom:3px}
+.wl-clue-box{background:rgba(241,217,160,.1);border:1px solid rgba(241,217,160,.3);color:var(--butter);padding:10px 18px;border-radius:16px;font-size:1.25rem;font-weight:800;letter-spacing:-.01em;max-width:100%;word-break:break-word}
+.wl-dial-wrap{width:100%;max-width:440px;position:relative;user-select:none;-webkit-user-select:none;touch-action:none}
+.wl-dial-svg{width:100%;height:auto;display:block;overflow:visible}
+.wl-labels{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;max-width:440px;margin-top:-6px}
+.wl-label{flex:1;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--border);font-weight:800;font-size:.92rem;color:var(--text);text-align:center}
+.wl-label.left{border-color:rgba(156,207,238,.35);color:var(--sky)}
+.wl-label.right{border-color:rgba(242,167,185,.35);color:var(--peach)}
+.wl-shutter{transition:transform .95s cubic-bezier(.22,1,.36,1);transform-origin:200px 200px}
+.wl-shutter.open{transform:rotate(-180deg)}
+.wl-target-g{transform-origin:200px 200px;transition:transform .4s ease-out}
+.wl-needle-g{transform-origin:200px 200px;cursor:grab}
+.wl-needle-g:active{cursor:grabbing}
+.wl-score-list{width:100%;display:flex;flex-direction:column;gap:7px;text-align:left}
+.wl-score-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:14px;padding:8px 12px;font-size:.88rem}
+.wl-score-row .left{display:flex;align-items:center;gap:9px;min-width:0}
+.wl-score-row img{width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid rgba(185,167,245,.7);object-fit:cover;flex-shrink:0}
+.wl-pts{font-weight:800;padding:2px 10px;border-radius:999px;font-size:.78rem;background:rgba(142,224,189,.16);color:var(--mint);flex-shrink:0}
+.wl-pts.zero{background:rgba(255,255,255,.06);color:var(--text-muted)}
+.wl-pts.bull{background:rgba(241,217,160,.2);color:var(--butter)}
+
+
+/* ===== QoL updates (mobile & desktop Discord) ===== */
+.icon-btn.danger.armed{background:var(--peach);color:var(--text-dark);border-color:var(--peach);animation:pulse-warn .6s ease-in-out infinite alternate}
+@keyframes pulse-warn{from{opacity:.85}to{opacity:1}}
+.brush-cursor-ring{position:fixed;pointer-events:none;border-radius:50%;border:1.5px solid rgba(26,24,48,.75);box-shadow:0 0 0 1px rgba(255,255,255,.85);transform:translate(-50%,-50%);z-index:150;display:none}
+.kick-btn{background:transparent;color:var(--text-muted);border:none;padding:2px 5px;font-size:.82rem;line-height:1;box-shadow:none;border-radius:6px;flex-shrink:0}
+.kick-btn:hover{background:rgba(242,167,185,.2);color:var(--peach);filter:none}
+@media (max-height:520px) and (orientation:landscape){
+  .wl-wrap{padding:10px 12px;gap:8px}
+  .wl-dial-wrap{max-width:300px}
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -329,6 +365,7 @@ html,body{height:var(--app-h,100dvh)}
 </head>
 <body>
 
+<div id="brush-cursor" class="brush-cursor-ring"></div>
 <div id="lightbox" class="lightbox" style="display:none;"><img id="lightbox-img" alt="" draggable="false" /><button type="button" id="lightbox-close" class="lb-close" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="toast" class="toast"></div>
 <pre id="debug-log" title="Tap to hide"></pre>
@@ -433,7 +470,7 @@ html,body{height:var(--app-h,100dvh)}
 
 <script type="module">
 /* ---------- Debug log ---------- */
-const APP_VERSION = "2026-12-24b";
+const APP_VERSION = "2026-12-24e";
 const PUBLIC_URL = "https://rengood.com/RatDraws/";
 const params = new URLSearchParams(window.location.search);
 const inDiscord = Boolean(
@@ -739,8 +776,43 @@ let activeReplayAnimId = null, activeAutoRevealTimer = null, lastRevealRenderKey
 const MODES = {
   classic: { label: "Classic", desc: "Write → Draw → Guess" },
   story: { label: "Story", desc: "Write a story together, then draw every scene" },
-  corpse: { label: "Exquisite Corpse", desc: "Draw Head, Torso & Legs" }
+  corpse: { label: "Exquisite Corpse", desc: "Draw Head, Torso & Legs" },
+  wavelength: { label: "Wavelength", desc: "Spin the dial to match the Psychic's clue" }
 };
+const SPECTRUM_PAIRS = [
+  ["Cold", "Hot"], ["Underrated", "Overrated"], ["Soft", "Hard"], ["Quiet", "Loud"],
+  ["Useless", "Essential"], ["Safe", "Dangerous"], ["Boring", "Exciting"], ["Cheap", "Expensive"],
+  ["Bad Movie", "Good Movie"], ["Innocent", "Guilty"], ["Casual", "Formal"], ["Sweet", "Savory"],
+  ["Old", "Modern"], ["Realistic", "Fantasy"], ["Weak", "Powerful"], ["Worst Day", "Best Day"],
+  ["Easy", "Hard"], ["Normal", "Weird"], ["Smells Bad", "Smells Great"], ["Small", "Huge"],
+  ["Harmless", "Deadly"], ["Trash", "Treasure"], ["Slow", "Fast"], ["Sad", "Happy"],
+  ["Unpopular", "Popular"], ["Gross", "Delicious"], ["Common", "Rare"], ["Relaxing", "Stressful"],
+  ["Ugly", "Beautiful"], ["Local", "Global"], ["Forgettable", "Iconic"], ["Mild", "Spicy"]
+];
+function wlScoreFor(target, guess) {
+  const d = Math.abs((target ?? 50) - (guess ?? 50));
+  if (d <= 4) return 4;
+  if (d <= 10) return 3;
+  if (d <= 16) return 2;
+  return 0;
+}
+function wlPsychicId(round, order) {
+  if (!order || !order.length) return myId;
+  return order[round % order.length];
+}
+function wlBuildRoundData(round, order, speed) {
+  const pair = SPECTRUM_PAIRS[Math.floor(Math.random() * SPECTRUM_PAIRS.length)];
+  const target = Math.floor(Math.random() * 85) + 8; // 8..92 so target wedge stays inside dial
+  const m = (SPEEDS[speed] || SPEEDS.normal).mult;
+  return {
+    wlPhase: "clue",
+    wlLeft: pair[0],
+    wlRight: pair[1],
+    wlTarget: target,
+    wlClue: "",
+    endTime: now() + Math.round(60000 * m)
+  };
+}
 const SPEEDS = { fast: { label: "Fast", mult: 0.6 }, normal: { label: "Normal", mult: 1 }, slow: { label: "Slow", mult: 1.6 } };
 let roomSettings = { speed: "normal", mode: "classic" };
 
@@ -781,6 +853,9 @@ const inGame = () => (gameState.order || []).includes(myId);
 let toastTimer = null;
 let isSpectator = false;
 let savedBrushSize = 6;
+function haptic(ms = 14) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+}
 function toast(msg, ms = 2800) {
   const t = document.getElementById("toast");
   t.textContent = msg; t.classList.add("show");
@@ -1355,8 +1430,9 @@ function attachMultiplayerRoom(roomCode) {
         renderPlayers();
         checkAutoAdvanceRound();
         if (gameState.status === "reveal") renderRevealStage();
-        if (gameState.status === "playing" && !inGame()) renderSpectatorScreen();
-        if (gameState.status === "results") renderResultsStage();
+        if (gameState.status === "playing" && gameState.mode === "wavelength") renderWavelengthStage();
+        if (gameState.status === "playing" && !inGame() && gameState.mode !== "wavelength") renderSpectatorScreen();
+        if (gameState.status === "results") { if (gameState.mode === "wavelength") renderWavelengthResults(); else renderResultsStage(); }
       });
       if (unsubVotes) unsubVotes();
       votesMap = {};
@@ -1412,7 +1488,23 @@ function renderPlayers() {
     const st = document.createElement("span");
     st.className = "status-dot";
     st.textContent = p.spectator ? "Watching" : (gameState.status === "playing" ? (isDone ? "Ready" : "...") : "In");
-    div.appendChild(left); div.appendChild(st);
+    const right = document.createElement("div");
+    right.style.cssText = "display:flex;align-items:center;gap:4px;flex-shrink:0;";
+    right.appendChild(st);
+    if (isHost() && id !== myId) {
+      const kb = document.createElement("button");
+      kb.type = "button";
+      kb.className = "kick-btn";
+      kb.title = `Remove ${p.name || "player"}`;
+      kb.textContent = "×";
+      kb.onclick = (e) => {
+        e.stopPropagation();
+        if (!confirm(`Remove ${p.name || "this player"} from the room?`)) return;
+        set(ref(db, `rooms/${activeRoomId}/players/${id}`), null).catch(() => {});
+      };
+      right.appendChild(kb);
+    }
+    div.appendChild(left); div.appendChild(right);
     list.appendChild(div);
   });
   const wc = document.getElementById("wait-count");
@@ -1443,19 +1535,24 @@ async function startMultiplayerGame() {
   let totalRounds;
   if (mode === "story") totalRounds = n === 2 ? 4 : 6;       // 2p: 2 write + 2 draw | 3p+: 3 write + 3 draw
   else if (mode === "corpse") totalRounds = n === 2 ? 2 : 3; // 2p: Top/Bottom | 3p+: Head/Torso/Legs
+  else if (mode === "wavelength") totalRounds = n === 2 ? 4 : n; // 2p: 2 psychic turns each | 3p+: 1 each
   else totalRounds = n % 2 === 1 ? n : (n === 2 ? 3 : n - 1);
 
   const speed = roomSettings.speed || "normal";
+  const basePayload = {
+    status: "playing",
+    gameId: "g_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+    hostId: myId, speed, mode,
+    round: 0, totalRounds, order,
+    endTime: now() + roundDurationMs(0, speed, mode, totalRounds),
+    revealBookIdx: 0, revealStepIdx: 1, autoReveal: false
+  };
+  if (mode === "wavelength") {
+    Object.assign(basePayload, wlBuildRoundData(0, order, speed), { wlScores: {} });
+  }
   try {
     await set(ref(db, `rooms/${activeRoomId}/games`), null);
-    await set(gameRef, {
-      status: "playing",
-      gameId: "g_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-      hostId: myId, speed, mode,
-      round: 0, totalRounds, order,
-      endTime: now() + roundDurationMs(0, speed, mode, totalRounds),
-      revealBookIdx: 0, revealStepIdx: 1, autoReveal: false
-    });
+    await set(gameRef, basePayload);
   } catch (e) {
     toast("Couldn't start: " + e.message);
   }
@@ -1544,7 +1641,8 @@ function submitRoundEntry(type, content, replayOps = null, isAutoTimeout = false
   const ops = prepareOps(replayOps);
 
   if (gameId) {
-    renderWaitingScreen();
+    if (gameState.mode === "wavelength") renderWavelengthStage();
+    else renderWaitingScreen();
     writeSubmission(gameId, round, entry, ops).then((ok) => {
       if (ok || gameState.gameId !== gameId || gameState.round !== round) return;
       toast("Couldn't send your entry. Check your connection.", 4500);
@@ -1574,6 +1672,16 @@ function requestAdvance() {
 
 function checkAutoAdvanceRound() {
   if (gameState.status !== "playing") return;
+  if (gameState.mode === "wavelength") {
+    if (gameState.wlPhase !== "guess") return;
+    const psychic = wlPsychicId(gameState.round, gameState.order);
+    const guessers = (gameState.order || []).filter((id) => id !== psychic && playersMap[id]);
+    const subs = submissionsMap[gameState.round] || {};
+    if (guessers.length > 0 && guessers.every((id) => Boolean(subs[id]))) {
+      wlTriggerReveal();
+    }
+    return;
+  }
   if (allPresentSubmitted()) { playTone(660, 0.12, "sine"); setTimeout(() => playTone(990, 0.2, "sine"), 110); requestAdvance(); }
 }
 
@@ -1585,6 +1693,329 @@ function advanceToNextRound() {
     if (next >= g.totalRounds) return { ...g, status: "reveal", endTime: 0, revealBookIdx: 0, revealStepIdx: 1, autoReveal: false };
     return { ...g, round: next, endTime: now() + roundDurationMs(next, g.speed || "normal", g.mode || "classic", g.totalRounds) };
   }).catch((e) => dbg("advance failed: " + e.message));
+}
+
+
+/* ---------- Wavelength Dial Mode ---------- */
+function wlAngleFromVal(v) { return (Math.max(0, Math.min(100, v)) / 100) * 180 - 90; }
+function wlValFromAngle(deg) { return Math.round(((Math.max(-90, Math.min(90, deg)) + 90) / 180) * 100); }
+
+function wlSvgHtml({ target = 50, guessVal = 50, open = false, interactive = false, pins = [] }) {
+  const tDeg = wlAngleFromVal(target);
+  const gDeg = wlAngleFromVal(guessVal);
+  // Build a wedge slice around 0 deg (pointing straight up at 200,200 radius 175)
+  const slice = (halfDeg, color) => {
+    const r = 175;
+    const a1 = ((-90 - halfDeg) * Math.PI) / 180;
+    const a2 = ((-90 + halfDeg) * Math.PI) / 180;
+    const x1 = (200 + r * Math.cos(a1)).toFixed(1), y1 = (200 + r * Math.sin(a1)).toFixed(1);
+    const x2 = (200 + r * Math.cos(a2)).toFixed(1), y2 = (200 + r * Math.sin(a2)).toFixed(1);
+    return `<path d="M200,200 L${x1},${y1} A${r},${r} 0 0,1 ${x2},${y2} Z" fill="${color}" />`;
+  };
+  const pinsHtml = pins.map((p) => {
+    const rad = ((wlAngleFromVal(p.val) - 90) * Math.PI) / 180;
+    const px = 200 + 148 * Math.cos(rad);
+    const py = 200 + 148 * Math.sin(rad);
+    return `<g>
+      <line x1="200" y1="200" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="rgba(185,167,245,.55)" stroke-width="2" stroke-dasharray="4 3" />
+      <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="15" fill="#fff" stroke="#1a1830" stroke-width="2.5" />
+      ${safeImg(p.avatar)
+        ? `<clipPath id="wlc_${esc(p.id)}"><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="13.5" /></clipPath>
+           <image href="${p.avatar}" x="${(px - 13.5).toFixed(1)}" y="${(py - 13.5).toFixed(1)}" width="27" height="27" clip-path="url(#wlc_${esc(p.id)})" preserveAspectRatio="xMidYMid slice" />`
+        : `<text x="${px.toFixed(1)}" y="${(py + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#1a1830">${esc((p.name || "?")[0].toUpperCase())}</text>`}
+    </g>`;
+  }).join("");
+
+  return `<svg class="wl-dial-svg" viewBox="0 0 400 225" id="wl-svg">
+    <defs>
+      <clipPath id="wl-semi-clip"><path d="M22,200 A178,178 0 0,1 378,200 L378,210 L22,210 Z" /></clipPath>
+    </defs>
+    <!-- Outer frame -->
+    <path d="M18,200 A182,182 0 0,1 382,200 Z" fill="#101326" stroke="rgba(200,190,255,.35)" stroke-width="4" />
+    <!-- Dial interior clipped to semicircle -->
+    <g clip-path="url(#wl-semi-clip)">
+      <path d="M25,200 A175,175 0 0,1 375,200 Z" fill="#f3efe2" />
+      <!-- Target wedge (rotates with target) -->
+      <g class="wl-target-g" style="transform:rotate(${tDeg}deg)">
+        ${slice(29, "#e6a71e")}
+        ${slice(18, "#8fd1b4")}
+        ${slice(7, "#df5c3e")}
+      </g>
+      <!-- Shutter cover (rotates open on reveal / clue for psychic) -->
+      <g class="wl-shutter${open ? " open" : ""}" id="wl-shutter">
+        <path d="M25,200 A175,175 0 0,1 375,200 Z" fill="#161b33" stroke="#2c345e" stroke-width="3" />
+        <text x="200" y="138" text-anchor="middle" fill="rgba(200,190,255,.45)" font-size="14" font-weight="800" letter-spacing="2">LOCKED</text>
+      </g>
+      <!-- Player avatar pins on reveal -->
+      ${pinsHtml}
+    </g>
+    <!-- Bottom rim -->
+    <line x1="16" y1="200" x2="384" y2="200" stroke="#101326" stroke-width="8" stroke-linecap="round" />
+    <!-- Red needle -->
+    <g class="wl-needle-g" id="wl-needle" style="transform:rotate(${gDeg}deg)${interactive ? "" : ";pointer-events:none"}">
+      <line x1="200" y1="200" x2="200" y2="38" stroke="#d92b3a" stroke-width="6.5" stroke-linecap="round" />
+      <circle cx="200" cy="200" r="24" fill="#d92b3a" stroke="#101326" stroke-width="4" />
+    </g>
+  </svg>`;
+}
+
+let wlLocalGuess = 50, wlLastRoundKey = "";
+function bindWlDial(onChange) {
+  const svg = document.getElementById("wl-svg");
+  const needle = document.getElementById("wl-needle");
+  if (!svg || !needle) return;
+  let dragging = false;
+  const updateFromEvent = (e) => {
+    const r = svg.getBoundingClientRect();
+    const cx = r.left + r.width * (200 / 400);
+    const cy = r.top + r.height * (200 / 225);
+    const dx = e.clientX - cx, dy = e.clientY - cy;
+    let deg = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+    if (dy > 18) deg = dx < 0 ? -90 : 90;
+    const clamped = Math.max(-90, Math.min(90, deg));
+    wlLocalGuess = wlValFromAngle(clamped);
+    needle.style.transform = `rotate(${clamped}deg)`;
+    if (onChange) onChange(wlLocalGuess);
+  };
+  svg.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    dragging = true;
+    try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+    updateFromEvent(e);
+  });
+  svg.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    e.preventDefault();
+    updateFromEvent(e);
+  });
+  const end = () => { dragging = false; };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+}
+
+function wlTriggerReveal() {
+  const expectedRound = gameState.round, expectedId = gameState.gameId;
+  runTransaction(gameRef, (g) => {
+    if (!g || g.gameId !== expectedId || g.mode !== "wavelength" || g.wlPhase !== "guess" || g.round !== expectedRound) return;
+    const psychic = wlPsychicId(g.round, g.order);
+    const target = g.wlTarget ?? 50;
+    const subs = submissionsMap[g.round] || {};
+    const scores = { ...(g.wlScores || {}) };
+    let totalPts = 0, guessCount = 0;
+    (g.order || []).forEach((id) => {
+      if (id === psychic) return;
+      const sub = subs[id];
+      if (!sub) return;
+      const pts = wlScoreFor(target, Number(sub.content));
+      scores[id] = (scores[id] || 0) + pts;
+      totalPts += pts; guessCount++;
+    });
+    if (guessCount > 0) {
+      scores[psychic] = (scores[psychic] || 0) + Math.round(totalPts / guessCount);
+    }
+    return { ...g, wlPhase: "reveal", wlScores: scores, endTime: 0 };
+  }).catch((e) => dbg("wl reveal failed: " + e.message));
+}
+
+function wlNextRound() {
+  const next = gameState.round + 1;
+  if (next >= gameState.totalRounds) {
+    update(gameRef, { status: "results", endTime: 0 });
+    return;
+  }
+  const rd = wlBuildRoundData(next, gameState.order, gameState.speed || "normal");
+  update(gameRef, { round: next, ...rd });
+}
+
+function renderWavelengthStage() {
+  const wlKey = `${gameState.gameId}_${gameState.round}`;
+  if (wlKey !== wlLastRoundKey) {
+    wlLastRoundKey = wlKey;
+    wlLocalGuess = 50;
+  }
+  const subs = submissionsMap[gameState.round] || {};
+  hasSubmittedThisRound = Boolean(subs[myId]);
+
+  const stage = document.getElementById("stage");
+  const psychic = wlPsychicId(gameState.round, gameState.order);
+  const psychicName = playersMap[psychic]?.name || "Psychic";
+  const amPsychic = psychic === myId;
+  const phase = gameState.wlPhase || "clue";
+  const target = gameState.wlTarget ?? 50;
+  const left = gameState.wlLeft || "Cold";
+  const right = gameState.wlRight || "Hot";
+  const clue = gameState.wlClue || "";
+
+  if (phase === "clue") {
+    if (amPsychic) {
+      stage.innerHTML = `
+        <div class="wl-wrap">
+          <div class="wl-header">
+            <h3>You are the Psychic!</h3>
+            <p class="muted">Give a short clue for where the red wedge is on the dial.</p>
+          </div>
+          <div class="wl-dial-wrap">${wlSvgHtml({ target, guessVal: target, open: true, interactive: false })}</div>
+          <div class="wl-labels"><div class="wl-label left">${esc(left)}</div><div class="wl-label right">${esc(right)}</div></div>
+          <input id="wl-clue-input" class="prompt-input" type="text" maxlength="40" placeholder="Enter your clue (e.g. lukewarm coffee)" autocomplete="off" />
+          <button id="wl-clue-btn" class="mint" style="width:100%;padding:12px;">Send Clue</button>
+        </div>`;
+      const inp = document.getElementById("wl-clue-input");
+      enableInputShortcuts(inp);
+      setTimeout(() => inp.focus(), 50);
+      const send = () => {
+        const c = inp.value.trim() || "Right in the middle";
+        const m = (SPEEDS[gameState.speed] || SPEEDS.normal).mult;
+        update(gameRef, { wlClue: c, wlPhase: "guess", endTime: now() + Math.round(60000 * m) });
+      };
+      document.getElementById("wl-clue-btn").onclick = send;
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
+    } else {
+      stage.innerHTML = `
+        <div class="wl-wrap">
+          <div class="wl-header">
+            <h3>${esc(psychicName)} is thinking of a clue…</h3>
+            <p class="muted">Get ready to spin the dial once the clue drops!</p>
+          </div>
+          <div class="wl-dial-wrap">${wlSvgHtml({ target: 50, guessVal: 50, open: false, interactive: false })}</div>
+          <div class="wl-labels"><div class="wl-label left">${esc(left)}</div><div class="wl-label right">${esc(right)}</div></div>
+        </div>`;
+    }
+    return;
+  }
+
+  if (phase === "guess") {
+    const already = Boolean(subs[myId]);
+    if (amPsychic || !inGame() || already) {
+      const guessers = (gameState.order || []).filter((id) => id !== psychic && playersMap[id]);
+      const done = guessers.filter((id) => subs[id]).length;
+      stage.innerHTML = `
+        <div class="wl-wrap">
+          <div class="wl-header">
+            <h3>${amPsychic ? "Players are guessing!" : (already ? "Guess locked in!" : "Watching Wavelength")}</h3>
+            <p class="muted">${done} / ${guessers.length} guesses in</p>
+          </div>
+          <div class="wl-clue-box">"${esc(clue)}"</div>
+          <div class="wl-dial-wrap">${wlSvgHtml({ target, guessVal: amPsychic ? target : wlLocalGuess, open: amPsychic, interactive: false })}</div>
+          <div class="wl-labels"><div class="wl-label left">${esc(left)}</div><div class="wl-label right">${esc(right)}</div></div>
+        </div>`;
+      return;
+    }
+    stage.innerHTML = `
+      <div class="wl-wrap">
+        <div class="wl-header">
+          <h3>Spin the dial!</h3>
+          <p class="muted">Drag the red needle where you think ${esc(psychicName)}'s clue belongs.</p>
+        </div>
+        <div class="wl-clue-box">"${esc(clue)}"</div>
+        <div class="wl-dial-wrap">${wlSvgHtml({ target: 50, guessVal: wlLocalGuess, open: false, interactive: true })}</div>
+        <div class="wl-labels"><div class="wl-label left">${esc(left)}</div><div class="wl-label right">${esc(right)}</div></div>
+        <button id="wl-lock-btn" class="mint" style="width:100%;padding:12px;">Lock in guess (<span id="wl-val-lbl">${wlLocalGuess}</span>)</button>
+      </div>`;
+    bindWlDial((v) => { const lbl = document.getElementById("wl-val-lbl"); if (lbl) lbl.textContent = v; });
+    const lockGuess = () => {
+      haptic(16);
+      window.removeEventListener("keydown", wlKeyHandler);
+      submitRoundEntry("guess", String(wlLocalGuess));
+    };
+    const wlKeyHandler = (e) => {
+      if (!document.getElementById("wl-lock-btn")) { window.removeEventListener("keydown", wlKeyHandler); return; }
+      if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        const step = e.shiftKey ? 5 : 1;
+        wlLocalGuess = Math.max(0, Math.min(100, wlLocalGuess + (e.key === "ArrowRight" ? step : -step)));
+        const needle = document.getElementById("wl-needle");
+        if (needle) needle.style.transform = `rotate(${wlAngleFromVal(wlLocalGuess)}deg)`;
+        const lbl = document.getElementById("wl-val-lbl"); if (lbl) lbl.textContent = wlLocalGuess;
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        lockGuess();
+      }
+    };
+    window.addEventListener("keydown", wlKeyHandler);
+    document.getElementById("wl-lock-btn").onclick = lockGuess;
+    return;
+  }
+
+  // Reveal phase
+  const pins = (gameState.order || []).filter((id) => id !== psychic && subs[id]).map((id) => ({
+    id, val: Number(subs[id].content), name: playersMap[id]?.name || "Player", avatar: playersMap[id]?.avatar || ""
+  }));
+  const scoreRows = (gameState.order || []).map((id) => {
+    const p = playersMap[id] || { name: "Player", avatar: "" };
+    const total = (gameState.wlScores || {})[id] || 0;
+    let deltaHtml = "";
+    if (id === psychic) {
+      deltaHtml = `<span class="wl-pts">Psychic · ${total} pts</span>`;
+    } else if (subs[id]) {
+      const pts = wlScoreFor(target, Number(subs[id].content));
+      deltaHtml = `<span class="wl-pts${pts === 4 ? " bull" : (pts === 0 ? " zero" : "")}">+${pts} · ${total} pts</span>`;
+    } else {
+      deltaHtml = `<span class="wl-pts zero">${total} pts</span>`;
+    }
+    return `<div class="wl-score-row">
+      <div class="left">${safeImg(p.avatar) ? `<img src="${p.avatar}" alt="" />` : ""}<strong>${esc(p.name)}</strong></div>
+      ${deltaHtml}
+    </div>`;
+  }).join("");
+  const host = isHost();
+  stage.innerHTML = `
+    <div class="wl-wrap">
+      <div class="wl-header">
+        <h3>Reveal! Target: ${target}</h3>
+        <p class="muted">Clue by ${esc(psychicName)}</p>
+      </div>
+      <div class="wl-clue-box">"${esc(clue)}"</div>
+      <div class="wl-dial-wrap">${wlSvgHtml({ target, guessVal: target, open: false, interactive: false, pins })}</div>
+      <div class="wl-labels"><div class="wl-label left">${esc(left)}</div><div class="wl-label right">${esc(right)}</div></div>
+      <div class="wl-score-list">${scoreRows}</div>
+      ${host
+        ? `<button id="wl-next-btn" class="mint" style="width:100%;padding:12px;">${gameState.round + 1 < gameState.totalRounds ? "Next Round" : "See Final Leaderboard"}</button>`
+        : `<p class="muted">Waiting for the host to continue…</p>`}
+    </div>`;
+  // Animate shutter open right after mount
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const sh = document.getElementById("wl-shutter");
+    if (sh) sh.classList.add("open");
+  }));
+  const anyBullseye = (gameState.order || []).some((id) => id !== psychic && subs[id] && wlScoreFor(target, Number(subs[id].content)) === 4);
+  if (anyBullseye) {
+    haptic(35);
+    playTone(523.25, 0.12, "sine");
+    setTimeout(() => playTone(659.25, 0.12, "sine"), 100);
+    setTimeout(() => playTone(783.99, 0.22, "sine"), 200);
+  } else {
+    playTone(440, 0.1, "sine");
+  }
+  const nb = document.getElementById("wl-next-btn");
+  if (nb) nb.onclick = wlNextRound;
+}
+
+function renderWavelengthResults() {
+  const stage = document.getElementById("stage");
+  const scores = gameState.wlScores || {};
+  const ranked = (gameState.order || []).map((id) => ({
+    id, name: playersMap[id]?.name || "Player", avatar: playersMap[id]?.avatar || "", score: scores[id] || 0
+  })).sort((a, b) => b.score - a.score);
+  const host = isHost();
+  stage.innerHTML = `
+    <div class="wl-wrap">
+      <div class="wl-header">
+        <h3>Final Leaderboard</h3>
+        <p class="muted">Wavelength complete!</p>
+      </div>
+      <div class="wl-score-list">
+        ${ranked.map((p, i) => `<div class="wl-score-row">
+          <div class="left"><strong>#${i + 1}</strong>${safeImg(p.avatar) ? `<img src="${p.avatar}" alt="" />` : ""}<strong>${esc(p.name)}</strong></div>
+          <span class="wl-pts${i === 0 ? " bull" : ""}">${p.score} pts</span>
+        </div>`).join("")}
+      </div>
+      ${host
+        ? `<button id="wl-lobby-btn" class="mint" style="width:100%;padding:12px;">Back to lobby</button>`
+        : `<p class="muted">The host takes everyone back to the lobby</p>`}
+    </div>`;
+  const lb = document.getElementById("wl-lobby-btn");
+  if (lb) lb.onclick = () => update(gameRef, { status: "lobby", round: 0 });
 }
 
 /* ---------- Round UI ---------- */
@@ -1600,6 +2031,12 @@ function syncUiFromGameState() {
     renderLobbyCard();
   } else if (gameState.status === "playing") {
     clearRevealTimers(); lastRevealRenderKey = "";
+    if (gameState.mode === "wavelength") {
+      const ph = gameState.wlPhase === "clue" ? "Clue" : (gameState.wlPhase === "guess" ? "Guess" : "Reveal");
+      badge.textContent = `Round ${gameState.round + 1}/${gameState.totalRounds} · ${ph}`;
+      renderWavelengthStage();
+      return;
+    }
     const isDrawRound = roundTypeFor(gameState.round) === "draw";
     const wc = storyWriteCount(gameState.totalRounds);
     let modeLabel = isDrawRound ? "Draw" : "Write";
@@ -1635,7 +2072,8 @@ function syncUiFromGameState() {
   } else if (gameState.status === "results") {
     currentRoundRenderedKey = ""; lastRevealRenderKey = ""; clearRevealTimers();
     badge.textContent = "Results";
-    renderResultsStage();
+    if (gameState.mode === "wavelength") renderWavelengthResults();
+    else renderResultsStage();
   }
 }
 
@@ -2532,30 +2970,90 @@ function renderDrawRound() {
 
   document.getElementById("undo-btn").onclick = undoStroke;
   document.getElementById("redo-btn").onclick = redoStroke;
+  const cursorEl = document.getElementById("brush-cursor");
+  const updateCursorRing = (e) => {
+    if (!cursorEl || !e || e.pointerType !== "mouse" || brush.tool === "bucket" || brush.tool === "picker") {
+      if (cursorEl) cursorEl.style.display = "none";
+      return;
+    }
+    const r = canvas.getBoundingClientRect();
+    const scale = r.width / BOARD_W;
+    const d = Math.max(4, Math.round(brush.size * scale));
+    cursorEl.style.width = d + "px";
+    cursorEl.style.height = d + "px";
+    cursorEl.style.left = e.clientX + "px";
+    cursorEl.style.top = e.clientY + "px";
+    cursorEl.style.display = "block";
+  };
+  canvas.addEventListener("pointerenter", updateCursorRing);
+  canvas.addEventListener("pointermove", updateCursorRing);
+  canvas.addEventListener("pointerleave", () => { if (cursorEl) cursorEl.style.display = "none"; });
+
+  const selectTool = (t) => {
+    brush.tool = t;
+    document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b.dataset.tool === t));
+    updateDot();
+  };
   const keyHandler = (e) => {
-    if (!document.getElementById("board")) { window.removeEventListener("keydown", keyHandler); window.removeEventListener("keyup", keyUpHandler); return; }
+    if (!document.getElementById("board")) {
+      window.removeEventListener("keydown", keyHandler);
+      window.removeEventListener("keyup", keyUpHandler);
+      if (cursorEl) cursorEl.style.display = "none";
+      return;
+    }
     const typing = e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
-    if (e.code === "Space" && !typing) { spaceDown = true; e.preventDefault(); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoStroke() : undoStroke(); }
-    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoStroke(); }
+    if (typing) return;
+    if (e.code === "Space") { spaceDown = true; e.preventDefault(); return; }
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); e.shiftKey ? redoStroke() : undoStroke(); }
+    else if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); redoStroke(); }
+    else if (k === "b") selectTool("brush");
+    else if (k === "e") selectTool("eraser");
+    else if (k === "g") selectTool("bucket");
+    else if (k === "i") selectTool("picker");
+    else if (k === "[" || k === "-") {
+      brush.size = Math.max(2, brush.size - 3); savedBrushSize = brush.size;
+      const sl = document.getElementById("board-size-slider"); if (sl) sl.value = brush.size;
+      updateDot();
+    } else if (k === "]" || k === "=" || k === "+") {
+      brush.size = Math.min(48, brush.size + 3); savedBrushSize = brush.size;
+      const sl = document.getElementById("board-size-slider"); if (sl) sl.value = brush.size;
+      updateDot();
+    }
   };
   const keyUpHandler = (e) => { if (e.code === "Space") spaceDown = false; };
   window.addEventListener("keydown", keyHandler);
   window.addEventListener("keyup", keyUpHandler);
 
-  document.getElementById("clear-btn").onclick = () => {
+  let clearArmed = false, clearArmTimer = null;
+  const clearBtnEl = document.getElementById("clear-btn");
+  clearBtnEl.onclick = () => {
     if (drawing) return;
+    if (!clearArmed) {
+      clearArmed = true;
+      clearBtnEl.classList.add("armed");
+      toast("Tap Clear again to wipe canvas", 2200);
+      haptic(10);
+      clearArmTimer = setTimeout(() => { clearArmed = false; clearBtnEl.classList.remove("armed"); }, 2500);
+      return;
+    }
+    clearArmed = false;
+    clearTimeout(clearArmTimer);
+    clearBtnEl.classList.remove("armed");
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, BOARD_W, BOARD_H);
     opHistory.push({ t: "c" });
     liveSend({ t: "c" });
     saveSnapshot();
+    haptic(20);
   };
   document.getElementById("submit-draw-btn").onclick = () => {
     window.removeEventListener("keydown", keyHandler);
     window.removeEventListener("keyup", keyUpHandler);
     clearInterval(draftTimer);
     try { localStorage.removeItem(draftKey); } catch (e) {}
+    if (cursorEl) cursorEl.style.display = "none";
     if (activeFinalize) activeFinalize();
+    haptic(15);
     submitRoundEntry("draw", exportBoardJpeg(canvas), opHistory);
   };
   if (!zoomHintShown && navigator.maxTouchPoints > 0) {
@@ -3091,6 +3589,28 @@ setInterval(() => {
   if (left > 5) lastTickSec = -1;
   barFill.style.width = Math.min(100, (leftMs / Math.max(1000, gameState.endTime - roundStartTs)) * 100) + "%";
   checkAutoAdvanceRound();
+  if (gameState.mode === "wavelength") {
+    if (gameState.wlPhase === "reveal") return; // host manually advances from reveal
+    if (left === 0 && gameState.endTime > 0) {
+      const psychic = wlPsychicId(gameState.round, gameState.order);
+      if (gameState.wlPhase === "clue") {
+        if (psychic === myId || (isHost() && now() > gameState.endTime + 3000)) {
+          const inp = document.getElementById("wl-clue-input");
+          const c = (inp && inp.value.trim()) || "Right in the middle";
+          const m = (SPEEDS[gameState.speed] || SPEEDS.normal).mult;
+          update(gameRef, { wlClue: c, wlPhase: "guess", endTime: now() + Math.round(60000 * m) });
+        }
+      } else if (gameState.wlPhase === "guess") {
+        if (inGame() && myId !== psychic && !hasSubmittedThisRound) {
+          submitRoundEntry("guess", String(wlLocalGuess), null, true);
+        }
+        if (now() > gameState.endTime + (isHost() ? 2500 : 6000)) {
+          wlTriggerReveal();
+        }
+      }
+    }
+    return;
+  }
   if (left === 0 && now() > gameState.endTime + (isHost() ? 4000 : 9000)) requestAdvance();
   if (left === 0 && !hasSubmittedThisRound && inGame()) {
     const isDrawRound = roundTypeFor(gameState.round) === "draw";
