@@ -367,17 +367,39 @@ html,body{height:var(--app-h,100dvh)}
 .cn-team{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;border:2px solid #d94646;font-size:.8rem;overflow-wrap:anywhere}
 .cn-team.blue{border-color:#3b82f6}
 .cn-wrap{width:100%;max-width:820px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
-.cn-score{display:flex;justify-content:space-between;width:100%;gap:8px}.cn-score .red{color:#f07070}.cn-score .blue{color:#6ea8ff}
-.cn-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%}
-.cn-card{position:relative;aspect-ratio:591/591;border:4px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer}
-.cn-card img{width:100%;height:100%;object-fit:cover;display:block}
+.cn-top,.cn-bottom{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+.cn-score{display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px}
+.cn-score b{padding:4px 12px;border-radius:999px;color:#fff;background:#b93636;white-space:nowrap}.cn-score .blue{background:#2563c4}
+.cn-clue{font-size:1.2rem;overflow-wrap:anywhere}
+.cn-log{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;font-size:.72rem}.cn-log span{border-left:3px solid #d94646;background:rgba(255,255,255,.06);padding:2px 7px;border-radius:4px}.cn-log .blue{border-color:#3b82f6}
+.cn-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%;max-width:max(420px,calc((var(--app-h,100dvh) - 320px)*1.25));flex-shrink:0}
+.cn-card{position:relative;aspect-ratio:1;border:3px solid transparent;border-radius:9px;overflow:hidden;cursor:pointer;touch-action:manipulation;background:var(--surface-deep)}
+.cn-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .cn-card.red{--c:#d94646}.cn-card.blue{--c:#3b82f6}.cn-card.neutral{--c:#d6c8a9}.cn-card.assassin{--c:#111214}
-.cn-card.key,.cn-card.done{border-color:var(--c)}.cn-card.done img{opacity:.25}.cn-card.done{background:var(--c)}
-.cn-card.picked{outline:3px solid #fbbf24;outline-offset:-3px;border-color:#fbbf24}
-.cn-card em{position:absolute;left:0;right:0;bottom:0;background:var(--c);color:#fff;font:800 .6rem/1.6 sans-serif;text-transform:uppercase}
+.cn-card.key,.cn-card.done{border-color:var(--c)}
+.cn-card.key::after{content:"";position:absolute;inset:0;background:var(--c);opacity:.35;pointer-events:none}.cn-card.key.assassin::after{opacity:.65}
+.cn-card.done{background:var(--c)}.cn-card.done img{opacity:.22}
+.cn-card.picked{border-color:#fbbf24;box-shadow:0 0 0 2px #fbbf24}
+.cn-card em{position:absolute;left:0;right:0;bottom:0;z-index:1;background:var(--c);color:#fff;font:800 .55rem/1.6 sans-serif;text-transform:uppercase}
 .cn-card.neutral em{color:#1e1f22}
-.cn-card .cn-zoom{position:absolute;top:2px;right:2px;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.65);font-size:.7rem}
-.cn-row{display:flex;gap:8px;width:100%;justify-content:center;flex-wrap:wrap}.cn-row input{flex:1;min-width:140px}
+.cn-card .cn-zoom{position:absolute;z-index:2;top:2px;right:2px;width:24px;height:24px;padding:0;border-radius:50%;background:rgba(0,0,0,.6);font-size:.65rem}
+.cn-card .cn-go{position:absolute;z-index:2;left:4px;right:4px;bottom:4px;padding:6px 0;background:#fbbf24;font-size:.75rem}
+.cn-row{display:flex;gap:8px;width:100%;justify-content:center}.cn-row input{flex:1;min-width:0}
+.cn-row select{font-size:16px;border-radius:12px;background:var(--surface-deep);color:var(--text);border:1px solid var(--border-strong);padding:0 8px}
+.cn-row button{white-space:nowrap;min-height:44px}
+.cn-bottom{position:sticky;bottom:0;z-index:4;background:var(--surface);padding:6px 0}.cn-bottom:empty{display:none}
+body.cn-live #timer-display{display:none}
+@media (max-width:760px) and (orientation:portrait){
+  body.cn-live .players-card{display:none}
+  body.cn-live main{grid-template-rows:1fr}
+  body.cn-live .stage{padding:6px 6px 0!important}
+  .cn-board{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:max(300px,calc((var(--app-h,100dvh) - 290px)*.8))}
+}
+@media (max-height:520px) and (orientation:landscape){
+  .cn-wrap{display:grid;grid-template-columns:auto minmax(200px,1fr);grid-template-rows:auto 1fr;max-width:none;align-items:start}
+  .cn-board{grid-column:1;grid-row:1/span 3;gap:4px;width:min(58vw,calc((var(--app-h,100dvh) - 80px)*1.25))}
+  .cn-top,.cn-bottom,.cn-wrap>.cn-teams,.cn-wrap>button{grid-column:2}
+}
 </style>
 </head>
 <body>
@@ -487,7 +509,7 @@ html,body{height:var(--app-h,100dvh)}
 
 <script type="module">
 /* ---------- Debug log ---------- */
-const APP_VERSION = "2026-12-28b";
+const APP_VERSION = "2026-12-28c";
 const PUBLIC_URL = "https://rengood.com/RatDraws/";
 const params = new URLSearchParams(window.location.search);
 const inDiscord = Boolean(
@@ -1410,6 +1432,7 @@ function attachMultiplayerRoom(roomCode) {
   unsubSettings = onValue(ref(db, `rooms/${roomCode}/settings`), (snap) => {
     roomSettings = { speed: "normal", mode: "classic", ...(snap.val() || {}) };
     if (gameState.status === "lobby") renderLobbyCard();
+    renderPlayers();
     if (gameState.status === "playing" && gameState.mode === "codenames") renderCodenames();
   });
   const myPlayerRef = ref(db, `rooms/${roomCode}/players/${myId}`);
@@ -1483,6 +1506,7 @@ if (firebaseOk) {
   note.textContent = "Couldn't reach Firebase from this page (blocked host or offline), so rooms can't load. Check your connection and refresh.";
   jb.parentElement.after(note);
 }
+roomCodeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); enterLobby(); } });
 document.getElementById("name-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); enterLobby(); }
 });
@@ -1512,7 +1536,8 @@ function renderPlayers() {
     if (id === hostId()) { const ht = document.createElement("span"); ht.className = "host-tag"; ht.textContent = "Host"; left.appendChild(ht); }
     const st = document.createElement("span");
     st.className = "status-dot";
-    st.textContent = p.spectator ? "Watching" : (gameState.status === "playing" ? (isDone ? "Ready" : "...") : "In");
+    const cs = gameState.mode === "codenames" && gameState.status === "playing" ? cnSeat(id) : null;
+    st.textContent = cs ? `${cs.team === "red" ? "Red" : "Blue"}${cs.spy ? " spy" : ""}` : p.spectator ? "Watching" : (gameState.status === "playing" ? (isDone ? "Ready" : "...") : "In");
     const right = document.createElement("div");
     right.style.cssText = "display:flex;align-items:center;gap:4px;flex-shrink:0;";
     right.appendChild(st);
@@ -1792,7 +1817,7 @@ function wlSvgHtml({ target = 50, guessVal = 50, open = false, interactive = fal
   </svg>`;
 }
 
-let wlLocalGuess = 50, wlLastRoundKey = "";
+let wlLocalGuess = 50, wlLastRoundKey = "", wlActiveKeys = null;
 function bindWlDial(onChange) {
   const svg = document.getElementById("wl-svg");
   const needle = document.getElementById("wl-needle");
@@ -1884,6 +1909,7 @@ function renderWavelengthStage() {
 
   if (phase === "clue") {
     if (amPsychic) {
+      const wlDraft = document.getElementById("wl-clue-input")?.value || "";
       stage.innerHTML = `
         <div class="wl-wrap">
           <div class="wl-header">
@@ -1897,6 +1923,7 @@ function renderWavelengthStage() {
         </div>`;
       const inp = document.getElementById("wl-clue-input");
       enableInputShortcuts(inp);
+      inp.value = wlDraft;
       setTimeout(() => inp.focus(), 50);
       const send = () => {
         const c = inp.value.trim() || "Right in the middle";
@@ -1968,6 +1995,8 @@ function renderWavelengthStage() {
         lockGuess();
       }
     };
+    if (wlActiveKeys) window.removeEventListener("keydown", wlActiveKeys);
+    wlActiveKeys = wlKeyHandler;
     window.addEventListener("keydown", wlKeyHandler);
     document.getElementById("wl-lock-btn").onclick = lockGuess;
     return;
@@ -2151,46 +2180,81 @@ function cnReveal(c, i) {
   if (done) { c.winner = done; return; }
   if (role !== c.turn || (c.left > 0 && --c.left === 0)) cnEndTurn(c);
 }
+let cnKey = "", cnAlertKey = "";
 function renderCodenames() {
   const c = gameState.cn;
-  if (!c) return;
+  if (!c || gameState.status !== "playing") return;
   const stage = document.getElementById("stage");
   const seat = cnSeat(myId), rev = c.rev || {}, myTurn = seat?.team === c.turn && !c.winner;
-  const canGuess = myTurn && !seat.spy && Boolean(c.clue);
+  const canGuess = Boolean(myTurn && !seat.spy && c.clue);
+  const canClue = Boolean(myTurn && seat.spy && !c.clue);
   const seeKey = seat?.spy || Boolean(c.winner);
   const name = (t) => (t === "red" ? "Red" : "Blue");
   if (!canGuess || cnPick?.n !== c.n || rev[cnPick.i]) cnPick = null;
+  // Presence updates arrive often; only rebuild when something visible changed, so the keyboard stays open.
+  const key = JSON.stringify([gameState.gameId, c, seat, cnPick, isHost(), roomSettings.teams, roomSettings.spies,
+    Object.keys(playersMap).sort().map((id) => [id, playersMap[id].name, playersMap[id].spectator])]);
+  if (key === cnKey && stage.querySelector(".cn-wrap")) return;
+  cnKey = key;
+  const alertKey = canClue || canGuess ? `${gameState.gameId}_${c.n}_${canClue}` : "";
+  if (alertKey && alertKey !== cnAlertKey) { haptic(30); playTone(740, 0.15); }
+  cnAlertKey = alertKey;
   const left = (t) => c.cards.filter((x, i) => x.r === t && !rev[i]).length;
-  const draft = document.getElementById("cn-clue")?.value || "";
-  const msg = c.winner ? `${name(c.winner)} team wins!`
-    : !c.clue ? (myTurn && seat.spy ? "Give your team a clue" : `Waiting for the ${name(c.turn)} spymaster`)
-    : `Clue: ${esc(c.clue)} ${esc(c.num)}`;
+  const old = document.getElementById("cn-clue");
+  const draft = old?.value || "", hadFocus = old && document.activeElement === old;
+  const oldNum = document.getElementById("cn-num")?.value;
+  const hitAssassin = c.cards.some((x, i) => x.r === "assassin" && rev[i]);
+  const msg = c.winner ? `${name(c.winner)} team wins!${hitAssassin ? " The assassin was revealed." : ""}`
+    : !c.clue ? (canClue ? "Give your team a clue" : `Waiting for the ${name(c.turn)} spymaster`)
+    : `${esc(c.clue)} ${esc(c.num)}`;
+  const role = seat ? `You are the ${name(seat.team)} ${seat.spy ? "spymaster" : "operative"}` : "You're watching";
+  const guesses = c.clue && c.left > 0 ? `, ${c.left} guess${c.left === 1 ? "" : "es"} left` : "";
+  const log = Object.values(c.log || {}).slice(-6).map((l) => `<span class="${l.t === "blue" ? "blue" : "red"}">${esc(l.w)} ${esc(l.n)}</span>`).join("");
+  let actions = "";
+  if (canClue) actions = `<div class="cn-row"><input id="cn-clue" class="prompt-input" maxlength="30" placeholder="One word" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send"><select id="cn-num" aria-label="Number">${[1,2,3,4,5,6,7,8,0,"∞"].map((v) => `<option>${v}</option>`).join("")}</select><button id="cn-send" class="mint">Give clue</button></div>`;
+  else if (canGuess) actions = `<div class="cn-row"><span class="muted">${cnPick ? "Tap Reveal on the card" : "Tap a card to pick it"}</span><button id="cn-pass" class="secondary" ${c.made ? "" : "disabled"}>End turn</button></div>`;
+  else if (c.winner) actions = isHost() ? `<div class="cn-row"><button id="cn-new" class="mint">Play again</button><button id="cn-again" class="secondary">Back to lobby</button></div>` : `<span class="muted">Waiting for the host</span>`;
+  const top = stage.scrollTop;
   stage.innerHTML = `<div class="cn-wrap">
-    <div class="cn-score"><b class="red">Red: ${left("red")} left</b><span>${c.winner ? "Game over" : `${name(c.turn)}'s turn`}</span><b class="blue">Blue: ${left("blue")} left</b></div>
-    <h3>${msg}</h3>
-    <p class="muted">${seat ? `You are the ${name(seat.team)} ${seat.spy ? "spymaster" : "operative"}` : "You're watching"}</p>
-    <div class="cn-board">${c.cards.map((x, i) => `<div class="cn-card ${rev[i] ? "done " + x.r : (seeKey ? "key " + x.r : "")}${cnPick?.i === i ? " picked" : ""}" data-i="${i}">
-      <img src="${cnSrc(x.f)}" alt="Card ${i + 1}" draggable="false">${rev[i] || seeKey ? `<em>${x.r}</em>` : ""}<button type="button" class="cn-zoom" aria-label="Zoom card">🔍</button></div>`).join("")}</div>
-    ${myTurn && seat.spy && !c.clue ? `<div class="cn-row"><input id="cn-clue" class="prompt-input" maxlength="30" placeholder="One word" autocomplete="off"><select id="cn-num" aria-label="Number">${[1,2,3,4,5,6,7,8,0,"∞"].map((v) => `<option>${v}</option>`).join("")}</select><button id="cn-send" class="mint">Give clue</button></div>` : ""}
-    ${canGuess ? `<div class="cn-row"><button id="cn-confirm" class="mint" ${cnPick ? "" : "disabled"}>${cnPick ? `Reveal card ${cnPick.i + 1}` : "Tap a card to pick it"}</button><button id="cn-pass" class="secondary" ${c.made ? "" : "disabled"}>End turn</button></div>` : ""}
+    <div class="cn-top">
+      <div class="cn-score"><b>Red ${left("red")}</b><span>${c.winner ? "Game over" : `${name(c.turn)}'s turn`}</span><b class="blue">Blue ${left("blue")}</b></div>
+      <h3 class="cn-clue" aria-live="polite">${msg}</h3>
+      <p class="muted">${role}${guesses}</p>
+      ${log ? `<div class="cn-log">${log}</div>` : ""}
+    </div>
+    <div class="cn-board">${c.cards.map((x, i) => `<div class="cn-card ${rev[i] ? "done " + x.r : (seeKey ? "key " + x.r : "")}${cnPick?.i === i ? " picked" : ""}" data-i="${i}" ${canGuess && !rev[i] ? `role="button" tabindex="0"` : ""}>
+      <img src="${cnSrc(x.f)}" alt="Card ${i + 1}" draggable="false">${rev[i] || seeKey ? `<em>${x.r}</em>` : ""}<button type="button" class="cn-zoom" aria-label="Zoom card">🔍</button>${cnPick?.i === i ? `<button type="button" class="cn-go">Reveal</button>` : ""}</div>`).join("")}</div>
+    <div class="cn-bottom">${actions}</div>
     ${!c.winner && (!seat || !cnTeam(seat.team, true).length) ? cnSeatsHtml() : ""}
-    ${c.winner && isHost() ? `<button id="cn-again" class="mint">Back to lobby</button>` : ""}
   </div>`;
+  stage.scrollTop = top;
   stage.querySelectorAll(".cn-card").forEach((el) => {
     const i = Number(el.dataset.i);
     el.querySelector(".cn-zoom").onclick = (e) => { e.stopPropagation(); openLightbox(cnSrc(c.cards[i].f)); };
-    el.onclick = () => { if (canGuess && !rev[i]) { cnPick = { i, n: c.n }; renderCodenames(); } };
+    el.onclick = () => { if (canGuess && !rev[i]) { cnPick = cnPick?.i === i ? null : { i, n: c.n }; haptic(8); renderCodenames(); } };
+    el.onkeydown = (e) => { if (e.target === el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); el.click(); } };
+    const go = el.querySelector(".cn-go");
+    if (go) go.onclick = (e) => { e.stopPropagation(); go.disabled = true; haptic(16); cnMove((g) => cnReveal(g, i)); };
   });
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   const inp = document.getElementById("cn-clue");
-  if (inp) { inp.value = draft; enableInputShortcuts(inp); }
-  on("cn-send", () => {
+  const send = () => {
     const word = inp.value.trim(), num = document.getElementById("cn-num").value;
     if (!word || /\s/.test(word)) { toast("The clue must be one word."); return; }
-    cnMove((g) => { g.clue = word.toUpperCase(); g.num = num; g.left = num === "0" || num === "∞" ? -1 : Number(num) + 1; });
-  });
-  on("cn-confirm", () => { const p = cnPick; if (p) { haptic(16); cnMove((g) => cnReveal(g, p.i)); } });
+    cnMove((g) => {
+      g.clue = word.toUpperCase(); g.num = num; g.left = num === "0" || num === "∞" ? -1 : Number(num) + 1;
+      g.log = [...Object.values(g.log || {}), { t: g.turn, w: g.clue, n: num }];
+    });
+  };
+  if (inp) {
+    inp.value = draft; enableInputShortcuts(inp);
+    if (oldNum) document.getElementById("cn-num").value = oldNum;
+    inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } };
+    if (hadFocus) inp.focus({ preventScroll: true });
+  }
+  on("cn-send", send);
   on("cn-pass", () => cnMove(cnEndTurn));
+  on("cn-new", () => cnStart());
   on("cn-again", () => update(gameRef, { status: "lobby", round: 0, cn: null }));
   cnBindSeats(stage);
 }
@@ -2201,6 +2265,7 @@ function syncUiFromGameState() {
   if (!(gameState.status === "playing" && !inGame())) stopLiveWatch();
   renderPlayers();
   updateHeaderControls();
+  document.body.classList.toggle("cn-live", gameState.status === "playing" && gameState.mode === "codenames");
   const badge = document.getElementById("round-badge");
 
   if (gameState.status === "lobby") {
@@ -3774,6 +3839,7 @@ setInterval(() => {
     timerEl.textContent = "--"; timerEl.classList.remove("low"); barFill.style.width = "0%";
     return;
   }
+  if (gameState.mode === "codenames") return;
   if (!gameState.endTime) {
     timerEl.textContent = "∞"; timerEl.classList.remove("low"); barFill.style.width = "0%";
     checkAutoAdvanceRound();
@@ -3839,6 +3905,12 @@ if (muteBtn) {
   };
 }
 let audioCtx = null, lastTickSec = -1;
+window.addEventListener("pointerdown", () => {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state !== "running") audioCtx.resume();
+  } catch (e) {}
+});
 function playTone(freq, dur = 0.08, type = "sine") {
   if (muted) return;
   try {
