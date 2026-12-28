@@ -363,6 +363,21 @@ html,body{height:var(--app-h,100dvh)}
 }
 .corpse-feed .album-step-top,.corpse-feed .vote-bar,.corpse-feed .replay-bar-wrap{display:none}
 .corpse-feed .album-step,.corpse-feed .album-img,.corpse-feed .replay-stack{margin:0;padding:0;gap:0;border:0;border-radius:0;animation:none}
+.cn-teams{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.cn-team{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;border:2px solid #d94646;font-size:.8rem;overflow-wrap:anywhere}
+.cn-team.blue{border-color:#3b82f6}
+.cn-wrap{width:100%;max-width:820px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.cn-score{display:flex;justify-content:space-between;width:100%;gap:8px}.cn-score .red{color:#f07070}.cn-score .blue{color:#6ea8ff}
+.cn-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%}
+.cn-card{position:relative;aspect-ratio:591/591;border:4px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer}
+.cn-card img{width:100%;height:100%;object-fit:cover;display:block}
+.cn-card.red{--c:#d94646}.cn-card.blue{--c:#3b82f6}.cn-card.neutral{--c:#d6c8a9}.cn-card.assassin{--c:#111214}
+.cn-card.key,.cn-card.done{border-color:var(--c)}.cn-card.done img{opacity:.25}.cn-card.done{background:var(--c)}
+.cn-card.picked{outline:3px solid #fbbf24;outline-offset:-3px;border-color:#fbbf24}
+.cn-card em{position:absolute;left:0;right:0;bottom:0;background:var(--c);color:#fff;font:800 .6rem/1.6 sans-serif;text-transform:uppercase}
+.cn-card.neutral em{color:#1e1f22}
+.cn-card .cn-zoom{position:absolute;top:2px;right:2px;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.65);font-size:.7rem}
+.cn-row{display:flex;gap:8px;width:100%;justify-content:center;flex-wrap:wrap}.cn-row input{flex:1;min-width:140px}
 </style>
 </head>
 <body>
@@ -472,7 +487,7 @@ html,body{height:var(--app-h,100dvh)}
 
 <script type="module">
 /* ---------- Debug log ---------- */
-const APP_VERSION = "2026-12-27b";
+const APP_VERSION = "2026-12-28b";
 const PUBLIC_URL = "https://rengood.com/RatDraws/";
 const params = new URLSearchParams(window.location.search);
 const inDiscord = Boolean(
@@ -779,6 +794,7 @@ const MODES = {
   classic: { label: "Classic", desc: "Write → Draw → Guess" },
   story: { label: "Story", desc: "Write a story together, then draw every scene" },
   corpse: { label: "Exquisite Corpse", desc: "Draw Head, Torso & Legs" },
+  codenames: { label: "Codenames Pictures", desc: "Two teams, one spymaster each, picture cards" },
   wavelength: { label: "Wavelength", desc: "Spin the dial to match the Psychic's clue" }
 };
 const SPECTRUM_PAIRS = [
@@ -876,6 +892,7 @@ function updateHeaderControls() {
   document.getElementById("add-time-btn").style.display = (status === "playing" && isHost()) ? "inline-block" : "none";
   document.getElementById("add-time-btn").textContent = gameState.endTime ? "+30s" : "End round";
   if (gameState.mode === "wavelength" && gameState.wlPhase === "reveal") document.getElementById("add-time-btn").style.display = "none";
+  if (gameState.mode === "codenames") document.getElementById("add-time-btn").style.display = "none";
   const host = isHost();
   if (status === "lobby") {
     btn.textContent = host ? "Start" : "Host starts";
@@ -1393,6 +1410,7 @@ function attachMultiplayerRoom(roomCode) {
   unsubSettings = onValue(ref(db, `rooms/${roomCode}/settings`), (snap) => {
     roomSettings = { speed: "normal", mode: "classic", ...(snap.val() || {}) };
     if (gameState.status === "lobby") renderLobbyCard();
+    if (gameState.status === "playing" && gameState.mode === "codenames") renderCodenames();
   });
   const myPlayerRef = ref(db, `rooms/${roomCode}/players/${myId}`);
   let myJoinedAt = now();
@@ -1419,6 +1437,7 @@ function attachMultiplayerRoom(roomCode) {
     if (gameState.status === "lobby") renderLobbyCard();
     if (gameState.status === "playing" && !inGame()) renderSpectatorScreen();
     checkAutoAdvanceRound();
+    if (gameState.status === "playing" && gameState.mode === "codenames") renderCodenames();
     if (gameState.status === "reveal") renderRevealStage();
   });
 
@@ -1532,6 +1551,7 @@ function shuffle(arr) {
 }
 
 async function startMultiplayerGame() {
+  if (roomSettings.mode === "codenames") { if (gameRef) cnStart(); return; }
   const ids = presentPlayersByJoin();
   if (ids.length < 2) { toast("You need at least 2 players. Invite a friend with the room code."); return; }
   if (!gameRef) return;
@@ -2038,7 +2058,7 @@ function renderWavelengthResults() {
 // The round moved on before this device sent its work: send it for the old round.
 function flushLate() {
   const key = currentRoundRenderedKey, id = gameState.gameId;
-  if (!key || hasSubmittedThisRound || !inGame() || gameState.mode === "wavelength" || !key.startsWith(id + "_")) return;
+  if (!key || hasSubmittedThisRound || !inGame() || gameState.mode === "wavelength" || gameState.mode === "codenames" || !key.startsWith(id + "_")) return;
   const r = Number(key.slice(key.lastIndexOf("_") + 1));
   if (!(gameState.status === "reveal" || (gameState.status === "playing" && gameState.round > r))) return;
   const type = roundTypeFor(r);
@@ -2065,6 +2085,116 @@ function reopenIfExtended() {
   currentRoundRenderedKey = "";
   return saved;
 }
+/* ---------- Codenames Pictures ---------- */
+const CN_CARDS = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279];
+const cnSrc = (n) => `./cards/card-${n}.jpg`;
+let cnPick = null;
+function cnSeat(id) {
+  const team = roomSettings.teams?.[id];
+  if (!team || !playersMap[id] || playersMap[id].spectator) return null;
+  return { team, spy: roomSettings.spies?.[team] === id };
+}
+const cnTeam = (team, spy) => Object.keys(playersMap).filter((id) => cnSeat(id)?.team === team && cnSeat(id).spy === spy);
+const cnNames = (ids) => ids.map((id) => esc(playersMap[id].name)).join(", ") || "nobody yet";
+async function cnJoin(team, spy) {
+  const base = `rooms/${activeRoomId}/settings`;
+  try {
+    if (spy) {
+      const res = await runTransaction(ref(db, `${base}/spies/${team}`), (cur) => (cur && cur !== myId && cnSeat(cur)?.team === team ? undefined : myId));
+      if (!res.committed) { toast("That team already has a spymaster."); return; }
+    } else if (roomSettings.spies?.[team] === myId) await set(ref(db, `${base}/spies/${team}`), null);
+    await set(ref(db, `${base}/teams/${myId}`), team);
+  } catch (e) { toast("Couldn't join: " + e.message); }
+}
+function cnSeatsHtml() {
+  return `<div class="cn-teams">${["red", "blue"].map((t) => {
+    const spyTaken = cnTeam(t, true).some((id) => id !== myId);
+    return `<div class="cn-team ${t}"><b>${t === "red" ? "Red" : "Blue"} team</b>
+      <span>Spymaster: ${cnNames(cnTeam(t, true))}</span><span>Operatives: ${cnNames(cnTeam(t, false))}</span>
+      <button type="button" class="secondary" data-join="${t}" data-spy="1" ${spyTaken ? "disabled" : ""}>Be spymaster</button>
+      <button type="button" class="secondary" data-join="${t}">Be operative</button></div>`;
+  }).join("")}</div>`;
+}
+const cnBindSeats = (root) => root.querySelectorAll("[data-join]").forEach((b) => { b.onclick = () => cnJoin(b.dataset.join, Boolean(b.dataset.spy)); });
+async function cnStart() {
+  const order = [];
+  for (const t of ["red", "blue"]) {
+    if (!cnTeam(t, true).length || !cnTeam(t, false).length) { toast("Each team needs a spymaster and at least one operative."); return; }
+    order.push(...cnTeam(t, true), ...cnTeam(t, false));
+  }
+  const first = Math.random() < 0.5 ? "red" : "blue", second = first === "red" ? "blue" : "red";
+  const roles = shuffle([...Array(8).fill(first), ...Array(7).fill(second), ...Array(4).fill("neutral"), "assassin"]);
+  const last = new Set(roomSettings.lastCards || []); // the previous game's pictures sit this one out
+  const cards = shuffle(CN_CARDS.filter((n) => !last.has(n))).slice(0, 20).map((f, i) => ({ f, r: roles[i] }));
+  try {
+    await set(gameRef, { status: "playing", mode: "codenames", gameId: "g_" + Date.now(), hostId: myId, order, round: 0, totalRounds: 1, endTime: 0,
+      cn: { cards, turn: first, n: 0, clue: "", num: "", left: 0, made: 0, winner: "" } });
+    await set(ref(db, `rooms/${activeRoomId}/settings/lastCards`), cards.map((x) => x.f));
+  } catch (e) { toast("Couldn't start: " + e.message); }
+}
+// Every move is a transaction, so two operatives tapping at once can't both count.
+function cnMove(change) {
+  const id = gameState.gameId, n = gameState.cn.n;
+  runTransaction(gameRef, (g) => {
+    if (!g || g.gameId !== id || !g.cn || g.cn.n !== n || g.cn.winner) return;
+    return change(g.cn) === false ? undefined : g;
+  }).catch((e) => toast("Move failed: " + e.message));
+}
+function cnEndTurn(c) { c.turn = c.turn === "red" ? "blue" : "red"; c.clue = ""; c.num = ""; c.left = 0; c.made = 0; c.n++; }
+function cnReveal(c, i) {
+  c.rev = c.rev || {};
+  if (!c.clue || c.rev[i]) return false;
+  c.rev[i] = true; c.made++;
+  const role = c.cards[i].r, other = c.turn === "red" ? "blue" : "red";
+  if (role === "assassin") { c.winner = other; return; }
+  const done = ["red", "blue"].find((t) => c.cards.every((x, j) => x.r !== t || c.rev[j]));
+  if (done) { c.winner = done; return; }
+  if (role !== c.turn || (c.left > 0 && --c.left === 0)) cnEndTurn(c);
+}
+function renderCodenames() {
+  const c = gameState.cn;
+  if (!c) return;
+  const stage = document.getElementById("stage");
+  const seat = cnSeat(myId), rev = c.rev || {}, myTurn = seat?.team === c.turn && !c.winner;
+  const canGuess = myTurn && !seat.spy && Boolean(c.clue);
+  const seeKey = seat?.spy || Boolean(c.winner);
+  const name = (t) => (t === "red" ? "Red" : "Blue");
+  if (!canGuess || cnPick?.n !== c.n || rev[cnPick.i]) cnPick = null;
+  const left = (t) => c.cards.filter((x, i) => x.r === t && !rev[i]).length;
+  const draft = document.getElementById("cn-clue")?.value || "";
+  const msg = c.winner ? `${name(c.winner)} team wins!`
+    : !c.clue ? (myTurn && seat.spy ? "Give your team a clue" : `Waiting for the ${name(c.turn)} spymaster`)
+    : `Clue: ${esc(c.clue)} ${esc(c.num)}`;
+  stage.innerHTML = `<div class="cn-wrap">
+    <div class="cn-score"><b class="red">Red: ${left("red")} left</b><span>${c.winner ? "Game over" : `${name(c.turn)}'s turn`}</span><b class="blue">Blue: ${left("blue")} left</b></div>
+    <h3>${msg}</h3>
+    <p class="muted">${seat ? `You are the ${name(seat.team)} ${seat.spy ? "spymaster" : "operative"}` : "You're watching"}</p>
+    <div class="cn-board">${c.cards.map((x, i) => `<div class="cn-card ${rev[i] ? "done " + x.r : (seeKey ? "key " + x.r : "")}${cnPick?.i === i ? " picked" : ""}" data-i="${i}">
+      <img src="${cnSrc(x.f)}" alt="Card ${i + 1}" draggable="false">${rev[i] || seeKey ? `<em>${x.r}</em>` : ""}<button type="button" class="cn-zoom" aria-label="Zoom card">🔍</button></div>`).join("")}</div>
+    ${myTurn && seat.spy && !c.clue ? `<div class="cn-row"><input id="cn-clue" class="prompt-input" maxlength="30" placeholder="One word" autocomplete="off"><select id="cn-num" aria-label="Number">${[1,2,3,4,5,6,7,8,0,"∞"].map((v) => `<option>${v}</option>`).join("")}</select><button id="cn-send" class="mint">Give clue</button></div>` : ""}
+    ${canGuess ? `<div class="cn-row"><button id="cn-confirm" class="mint" ${cnPick ? "" : "disabled"}>${cnPick ? `Reveal card ${cnPick.i + 1}` : "Tap a card to pick it"}</button><button id="cn-pass" class="secondary" ${c.made ? "" : "disabled"}>End turn</button></div>` : ""}
+    ${!c.winner && (!seat || !cnTeam(seat.team, true).length) ? cnSeatsHtml() : ""}
+    ${c.winner && isHost() ? `<button id="cn-again" class="mint">Back to lobby</button>` : ""}
+  </div>`;
+  stage.querySelectorAll(".cn-card").forEach((el) => {
+    const i = Number(el.dataset.i);
+    el.querySelector(".cn-zoom").onclick = (e) => { e.stopPropagation(); openLightbox(cnSrc(c.cards[i].f)); };
+    el.onclick = () => { if (canGuess && !rev[i]) { cnPick = { i, n: c.n }; renderCodenames(); } };
+  });
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  const inp = document.getElementById("cn-clue");
+  if (inp) { inp.value = draft; enableInputShortcuts(inp); }
+  on("cn-send", () => {
+    const word = inp.value.trim(), num = document.getElementById("cn-num").value;
+    if (!word || /\s/.test(word)) { toast("The clue must be one word."); return; }
+    cnMove((g) => { g.clue = word.toUpperCase(); g.num = num; g.left = num === "0" || num === "∞" ? -1 : Number(num) + 1; });
+  });
+  on("cn-confirm", () => { const p = cnPick; if (p) { haptic(16); cnMove((g) => cnReveal(g, p.i)); } });
+  on("cn-pass", () => cnMove(cnEndTurn));
+  on("cn-again", () => update(gameRef, { status: "lobby", round: 0, cn: null }));
+  cnBindSeats(stage);
+}
+
 function syncUiFromGameState() {
   flushLate();
   const reopened = reopenIfExtended();
@@ -2079,6 +2209,11 @@ function syncUiFromGameState() {
     renderLobbyCard();
   } else if (gameState.status === "playing") {
     clearRevealTimers(); lastRevealRenderKey = "";
+    if (gameState.mode === "codenames") {
+      badge.textContent = "Codenames Pictures";
+      renderCodenames();
+      return;
+    }
     if (gameState.mode === "wavelength") {
       const ph = gameState.wlPhase === "clue" ? "Clue" : (gameState.wlPhase === "guess" ? "Guess" : "Reveal");
       badge.textContent = `Round ${gameState.round + 1}/${gameState.totalRounds} · ${ph}`;
@@ -2135,7 +2270,7 @@ function renderLobbyCard(force) {
   const watchers = Object.keys(playersMap).length - players.length;
   const speed = roomSettings.speed || "normal";
   const mode = roomSettings.mode || "classic";
-  const key = [activeRoomId, hostId(), host, players.length, watchers, speed, mode, isSpectator].join("|");
+  const key = [activeRoomId, hostId(), host, players.length, watchers, speed, mode, isSpectator, JSON.stringify([roomSettings.teams, roomSettings.spies, players.map((id) => playersMap[id].name)])].join("|");
   if (!force && key === lobbyKey && document.getElementById("lobby-link-input")) return;
   lobbyKey = key;
   const hostName = playersMap[hostId()]?.name || "the host";
@@ -2159,7 +2294,8 @@ function renderLobbyCard(force) {
         </div>
       </div>
       <p class="muted" style="font-size:.78rem;margin-top:-8px;">${esc((MODES[mode] || MODES.classic).desc)}</p>
-      <div class="lobby-setting">
+      ${mode === "codenames" ? cnSeatsHtml() : ""}
+      <div class="lobby-setting" ${mode === "codenames" ? "hidden style=\"display:none\"" : ""}>
         <span>Timer</span>
         <div class="chip-row">
           ${["fast", "normal", "slow", "none"].map((k) => `<button type="button" class="chip${k === speed ? " active" : ""}" data-speed="${k}" ${host ? "" : "disabled"}>${SPEEDS[k].label}</button>`).join("")}
@@ -2176,6 +2312,7 @@ function renderLobbyCard(force) {
     b.textContent = "Copied!";
     setTimeout(() => { b.textContent = "Copy"; }, 1600);
   };
+  cnBindSeats(stage);
   stage.querySelectorAll(".chip[data-speed]").forEach((c) => {
     c.onclick = () => {
       if (!isHost() || !firebaseOk) return;
@@ -2406,6 +2543,7 @@ function renderSpectatorLive(force) {
   updateLiveStatus();
 }
 function renderSpectatorScreen(force) {
+  if (gameState.mode === "codenames") { renderCodenames(); return; }
   if (roundTypeFor(gameState.round) === "draw" && firebaseOk) { renderSpectatorLive(force); return; }
   stopLiveWatch();
   renderSpectatorGallery(force);
