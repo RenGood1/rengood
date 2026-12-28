@@ -488,6 +488,7 @@ body.cn-live #timer-display{display:none}
   <div id="round-badge" class="round-badge">LOBBY</div>
   <div class="header-actions">
     <button id="add-time-btn" class="secondary" style="display:none;">+30s</button>
+    <button id="rank-btn" class="secondary" title="Leaderboard">🏆</button>
     <button id="mute-btn" class="secondary" title="Toggle sounds">🔊</button>
     <button id="skip-btn" class="secondary" style="display:none;">End round</button>
     <button id="start-game-btn" class="mint">Start</button>
@@ -512,7 +513,7 @@ body.cn-live #timer-display{display:none}
 
 <script type="module">
 /* ---------- Debug log ---------- */
-const APP_VERSION = "2026-12-28e";
+const APP_VERSION = "2026-12-28f";
 const PUBLIC_URL = "https://rengood.com/RatDraws/";
 const params = new URLSearchParams(window.location.search);
 const inDiscord = Boolean(
@@ -1461,7 +1462,7 @@ function attachMultiplayerRoom(roomCode) {
     if (saved) myJoinedAt = saved; else sessionStorage.setItem(k, String(myJoinedAt));
   } catch (e) {}
   announceSelf = () => {
-    set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: myJoinedAt, spectator: isSpectator, v: APP_VERSION }).catch((e) => dbg("announce failed: " + e.message));
+    set(myPlayerRef, { name: myName, avatar: myAvatar, joinedAt: myJoinedAt, spectator: isSpectator, v: APP_VERSION, pid }).catch((e) => dbg("announce failed: " + e.message));
     onDisconnect(myPlayerRef).remove();
   };
   announceSelf();
@@ -1505,6 +1506,7 @@ function attachMultiplayerRoom(roomCode) {
       unsubVotes = onValue(ref(db, `rooms/${activeRoomId}/games/${subscribedGameId}/votes`), (vs) => {
         votesMap = vs.val() || {};
         updateVoteUI();
+        syncLikes();
       });
     }
     gameState = incoming;
@@ -1567,6 +1569,67 @@ function playerButton(label, key, action) {
   return b;
 }
 
+/* ---------- Ranking ---------- */
+// A permanent ID per browser, so points follow players across rooms.
+let pid = "";
+try {
+  pid = localStorage.getItem("ratdraws_pid") || "";
+  if (!pid) { pid = "u_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem("ratdraws_pid", pid); }
+} catch (e) {}
+const TITLES = [[2000, "Rat King"], [800, "Boss Rat"], [300, "Sneak"], [100, "Nibbler"], [0, "Crumb"]];
+let ranksMap = {};
+function rankOf(id) {
+  const games = Object.values(ranksMap[id]?.games || {});
+  const points = games.reduce((n, g) => n + (Number(g.p) || 0), 0);
+  return { points, wins: games.filter((g) => g.w).length, title: TITLES.find((t) => points >= t[0])[1] };
+}
+// One entry per game and source: writing it again replaces it, so nothing counts twice.
+function saveRank(key, p, w = false) {
+  if (!pid || !announceSelf || isSpectator) return;
+  const old = ranksMap[pid]?.games?.[key];
+  if (old ? old.p === p && Boolean(old.w) === w : !p && !w) return;
+  update(ref(db, `ranks/${pid}`), { name: myName, [`games/${key}`]: { p, w } }).catch((e) => dbg("rank save failed: " + e.message));
+}
+function syncLikes() {
+  if (!Object.keys(votesMap).length) return;
+  let likes = 0;
+  Object.entries(votesMap).forEach(([key, voters]) => {
+    if (key.slice(key.indexOf("_") + 1) !== myId) return;
+    likes += Object.entries(voters).filter(([voter, v]) => voter !== myId && v > 0).length;
+  });
+  saveRank(`${activeRoomId}_${subscribedGameId}_likes`, likes * 10);
+}
+function syncResult() {
+  const g = gameState, key = `${activeRoomId}_${g.gameId}_result`;
+  if (!(g.order || []).includes(myId)) return;
+  if (g.mode === "codenames" && g.cn?.winner) {
+    const won = cnSeat(myId)?.team === g.cn.winner;
+    saveRank(key, won ? 50 : 0, won);
+  } else if (g.mode === "wavelength" && g.status === "results") {
+    const scores = g.wlScores || {}, mine = scores[myId] || 0;
+    const won = mine > 0 && mine === Math.max(...Object.values(scores));
+    saveRank(key, mine * 5 + (won ? 25 : 0), won);
+  }
+}
+if (firebaseOk) onValue(ref(db, "ranks"), (snap) => {
+  ranksMap = snap.val() || {};
+  renderPlayers();
+}, (e) => dbg("ranks unavailable: " + e.message));
+function showLeaderboard() {
+  const top = Object.keys(ranksMap).map((id) => ({ id, name: ranksMap[id].name || "Player", ...rankOf(id) }))
+    .sort((a, b) => b.points - a.points).slice(0, 20);
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px";
+  box.innerHTML = `<div style="background:var(--surface-deep);color:var(--text);border:1px solid var(--border-strong);border-radius:14px;padding:16px;width:100%;max-width:380px;max-height:80%;overflow:auto">
+    <h3>Leaderboard</h3>
+    ${top.map((r, i) => `<p style="margin:8px 0;${r.id === pid ? "font-weight:800" : ""}">${i + 1}. ${esc(r.name)}: ${r.points} pts, ${r.wins} win${r.wins === 1 ? "" : "s"} (${r.title})</p>`).join("") || "<p>No points yet. Win a game or get a like.</p>"}
+    <p class="muted">Likes 10 · Codenames win 50 · Wavelength 5 per point, plus 25 for winning</p>
+    <button type="button" class="secondary">Close</button></div>`;
+  box.querySelector("button").onclick = () => box.remove();
+  document.body.appendChild(box);
+}
+document.getElementById("rank-btn").onclick = showLeaderboard;
+
 /* ---------- Players list ---------- */
 function renderPlayers() {
   const list = document.getElementById("player-list");
@@ -1589,6 +1652,11 @@ function renderPlayers() {
     nm.className = "player-name";
     nm.textContent = p.name || "Player";
     left.appendChild(nm);
+    if (p.pid) {
+      const r = rankOf(p.pid), tag = document.createElement("span");
+      tag.className = "host-tag"; tag.textContent = `🏆${r.points}`; tag.title = r.title;
+      left.appendChild(tag);
+    }
     if (id === hostId()) { const ht = document.createElement("span"); ht.className = "host-tag"; ht.textContent = "Host"; left.appendChild(ht); }
     const st = document.createElement("span");
     st.className = "status-dot";
@@ -2391,6 +2459,7 @@ function renderCodenames() {
 }
 
 function syncUiFromGameState() {
+  syncResult();
   flushLate();
   const reopened = reopenIfExtended();
   if (!(gameState.status === "playing" && !inGame())) stopLiveWatch();
