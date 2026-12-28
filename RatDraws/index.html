@@ -361,6 +361,8 @@ html,body{height:var(--app-h,100dvh)}
     scroll-behavior: auto !important;
   }
 }
+.corpse-feed .album-step-top,.corpse-feed .vote-bar,.corpse-feed .replay-bar-wrap{display:none}
+.corpse-feed .album-step,.corpse-feed .album-img,.corpse-feed .replay-stack{margin:0;padding:0;gap:0;border:0;border-radius:0;animation:none}
 </style>
 </head>
 <body>
@@ -470,7 +472,7 @@ html,body{height:var(--app-h,100dvh)}
 
 <script type="module">
 /* ---------- Debug log ---------- */
-const APP_VERSION = "2026-12-24e";
+const APP_VERSION = "2026-12-27a";
 const PUBLIC_URL = "https://rengood.com/RatDraws/";
 const params = new URLSearchParams(window.location.search);
 const inDiscord = Boolean(
@@ -810,10 +812,12 @@ function wlBuildRoundData(round, order, speed) {
     wlRight: pair[1],
     wlTarget: target,
     wlClue: "",
-    endTime: now() + Math.round(60000 * m)
+    endTime: deadline(Math.round(60000 * m))
   };
 }
-const SPEEDS = { fast: { label: "Fast", mult: 0.6 }, normal: { label: "Normal", mult: 1 }, slow: { label: "Slow", mult: 1.6 } };
+const SPEEDS = { fast: { label: "Fast", mult: 0.6 }, normal: { label: "Normal", mult: 1 }, slow: { label: "Slow", mult: 1.6 }, none: { label: "No Timer", mult: 0 } };
+const deadline = (ms) => (ms ? now() + ms : 0);
+let reopen = null;
 let roomSettings = { speed: "normal", mode: "classic" };
 
 function storyWriteCount(totalRounds) {
@@ -870,6 +874,8 @@ function updateHeaderControls() {
   const btn = document.getElementById("start-game-btn");
   const status = gameState.status;
   document.getElementById("add-time-btn").style.display = (status === "playing" && isHost()) ? "inline-block" : "none";
+  document.getElementById("add-time-btn").textContent = gameState.endTime ? "+30s" : "End round";
+  if (gameState.mode === "wavelength" && gameState.wlPhase === "reveal") document.getElementById("add-time-btn").style.display = "none";
   const host = isHost();
   if (status === "lobby") {
     btn.textContent = host ? "Start" : "Host starts";
@@ -1544,7 +1550,7 @@ async function startMultiplayerGame() {
     gameId: "g_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
     hostId: myId, speed, mode,
     round: 0, totalRounds, order,
-    endTime: now() + roundDurationMs(0, speed, mode, totalRounds),
+    endTime: deadline(roundDurationMs(0, speed, mode, totalRounds)),
     revealBookIdx: 0, revealStepIdx: 1, autoReveal: false
   };
   if (mode === "wavelength") {
@@ -1574,9 +1580,10 @@ document.getElementById("start-game-btn").onclick = () => {
 
 document.getElementById("add-time-btn").onclick = () => {
   if (gameState.status !== "playing") return;
-  const newEnd = (gameState.endTime || now()) + 30000;
+  const timed = Boolean(gameState.endTime);
+  const newEnd = timed ? Math.max(gameState.endTime, now()) + 30000 : now() + 1500;
   update(gameRef, { endTime: newEnd });
-  toast("+30 seconds");
+  toast(timed ? "+30 seconds" : "Ending round…");
 };
 
 function getTargetBookOwnerId(round, order) {
@@ -1584,10 +1591,11 @@ function getTargetBookOwnerId(round, order) {
   if (myIdx === -1 || !order.length) return myId;
   if (gameState.mode === "story") {
     const wc = storyWriteCount(gameState.totalRounds);
-    if (round >= wc) return order[(myIdx + wc) % order.length];
+    if (round >= wc) return order[(myIdx + round + storyShift(wc, order.length)) % order.length];
   }
   return order[(myIdx + round) % order.length];
 }
+function storyShift(wc, n) { return wc % n === 0 ? 1 : 0; }
 function getPreviousAuthorId(round, order) {
   const myIdx = order.indexOf(myId);
   return order[(myIdx + 1) % order.length];
@@ -1638,6 +1646,7 @@ function submitRoundEntry(type, content, replayOps = null, isAutoTimeout = false
   const gameId = gameState.gameId;
   const bookOwnerId = getTargetBookOwnerId(round, gameState.order);
   const entry = { authorId: myId, bookOwnerId, type, content };
+  if (isAutoTimeout) entry.auto = true;
   const ops = prepareOps(replayOps);
 
   if (gameId) {
@@ -1653,10 +1662,11 @@ function submitRoundEntry(type, content, replayOps = null, isAutoTimeout = false
   }
 }
 
+const entryCounts = (e) => Boolean(e) && !(e.auto && gameState.endTime - now() > 1500);
 function allPresentSubmitted() {
   const subs = submissionsMap[gameState.round] || {};
   const present = (gameState.order || []).filter((pid) => playersMap[pid]);
-  return present.length > 0 && present.every((pid) => Boolean(subs[pid]));
+  return present.length > 0 && present.every((pid) => entryCounts(subs[pid]));
 }
 
 let advanceInFlightKey = "";
@@ -1677,7 +1687,7 @@ function checkAutoAdvanceRound() {
     const psychic = wlPsychicId(gameState.round, gameState.order);
     const guessers = (gameState.order || []).filter((id) => id !== psychic && playersMap[id]);
     const subs = submissionsMap[gameState.round] || {};
-    if (guessers.length > 0 && guessers.every((id) => Boolean(subs[id]))) {
+    if (guessers.length > 0 && guessers.every((id) => entryCounts(subs[id]))) {
       wlTriggerReveal();
     }
     return;
@@ -1686,12 +1696,15 @@ function checkAutoAdvanceRound() {
 }
 
 function advanceToNextRound() {
-  const expectedRound = gameState.round, expectedId = gameState.gameId;
+const expectedRound = gameState.round, expectedId = gameState.gameId;
+  const expectedEnd = gameState.endTime, allIn = allPresentSubmitted();
   runTransaction(gameRef, (g) => {
     if (!g || g.gameId !== expectedId || g.status !== "playing" || g.round !== expectedRound) return;
+    if (g.endTime !== expectedEnd) return;
+    if (!allIn && (!g.endTime || now() < g.endTime + 3000)) return;
     const next = g.round + 1;
     if (next >= g.totalRounds) return { ...g, status: "reveal", endTime: 0, revealBookIdx: 0, revealStepIdx: 1, autoReveal: false };
-    return { ...g, round: next, endTime: now() + roundDurationMs(next, g.speed || "normal", g.mode || "classic", g.totalRounds) };
+    return { ...g, round: next, endTime: deadline(roundDurationMs(next, g.speed || "normal", g.mode || "classic", g.totalRounds)) };
   }).catch((e) => dbg("advance failed: " + e.message));
 }
 
@@ -1865,7 +1878,7 @@ function renderWavelengthStage() {
       const send = () => {
         const c = inp.value.trim() || "Right in the middle";
         const m = (SPEEDS[gameState.speed] || SPEEDS.normal).mult;
-        update(gameRef, { wlClue: c, wlPhase: "guess", endTime: now() + Math.round(60000 * m) });
+        update(gameRef, { wlClue: c, wlPhase: "guess", endTime: deadline(Math.round(60000 * m)) });
       };
       document.getElementById("wl-clue-btn").onclick = send;
       inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
@@ -2019,7 +2032,39 @@ function renderWavelengthResults() {
 }
 
 /* ---------- Round UI ---------- */
+// The round moved on before this device sent its work: send it for the old round.
+function flushLate() {
+  const key = currentRoundRenderedKey, id = gameState.gameId;
+  if (!key || hasSubmittedThisRound || !inGame() || gameState.mode === "wavelength" || !key.startsWith(id + "_")) return;
+  const r = Number(key.slice(key.lastIndexOf("_") + 1));
+  if (!(gameState.status === "reveal" || (gameState.status === "playing" && gameState.round > r))) return;
+  const type = roundTypeFor(r);
+  let content, ops = null;
+  if (type === "draw") {
+    if (!activeCanvasRef || !document.getElementById("board")) return;
+    if (activeFinalize) activeFinalize();
+    ops = prepareOps(activeReplayRecorder ? activeReplayRecorder() : null);
+    content = exportBoardJpeg(activeCanvasRef);
+  } else {
+    content = document.getElementById("round-text-input")?.value.trim() || fallbackText(r === 0);
+  }
+  hasSubmittedThisRound = true;
+  writeSubmission(id, r, { authorId: myId, bookOwnerId: getTargetBookOwnerId(r, gameState.order), type, content }, ops);
+}
+// Time was added after this device auto-submitted: give the board back.
+function reopenIfExtended() {
+  const key = `${gameState.gameId}_${gameState.round}`;
+  if (gameState.status !== "playing" || !reopen || reopen.key !== key || gameState.endTime - now() <= 2000) return null;
+  const saved = reopen; reopen = null;
+  if (submissionsMap[gameState.round]) delete submissionsMap[gameState.round][myId];
+  set(ref(db, `rooms/${activeRoomId}/games/${gameState.gameId}/submissions/${gameState.round}/${myId}`), null).catch((e) => dbg("reopen failed: " + e.message));
+  hasSubmittedThisRound = false;
+  currentRoundRenderedKey = "";
+  return saved;
+}
 function syncUiFromGameState() {
+  flushLate();
+  const reopened = reopenIfExtended();
   if (!(gameState.status === "playing" && !inGame())) stopLiveWatch();
   renderPlayers();
   updateHeaderControls();
@@ -2064,6 +2109,8 @@ function syncUiFromGameState() {
       if (hasSubmittedThisRound) renderWaitingScreen();
       else if (isDrawRound) renderDrawRound();
       else renderWriteRound();
+      const box = document.getElementById("round-text-input");
+      if (box && reopened?.text) box.value = reopened.text;
     }
   } else if (gameState.status === "reveal") {
     currentRoundRenderedKey = "";
@@ -2112,7 +2159,7 @@ function renderLobbyCard(force) {
       <div class="lobby-setting">
         <span>Timer</span>
         <div class="chip-row">
-          ${["fast", "normal", "slow"].map((k) => `<button type="button" class="chip${k === speed ? " active" : ""}" data-speed="${k}" ${host ? "" : "disabled"}>${SPEEDS[k].label}</button>`).join("")}
+          ${["fast", "normal", "slow", "none"].map((k) => `<button type="button" class="chip${k === speed ? " active" : ""}" data-speed="${k}" ${host ? "" : "disabled"}>${SPEEDS[k].label}</button>`).join("")}
         </div>
       </div>
       <p class="muted">${players.length} player${players.length === 1 ? "" : "s"}${watchers ? ` · ${watchers} watching` : ""} · ${status}</p>
@@ -2320,7 +2367,7 @@ function renderSpectatorLive(force) {
       let prompt = "";
       if (gameState.mode === "story") {
         const sceneIdx = round - wc;
-        const ownerId = order[(idx + wc) % order.length];
+        const ownerId = order[(idx + round + storyShift(wc, order.length)) % order.length];
         prompt = Object.values(submissionsMap[sceneIdx] || {}).find((it) => it.bookOwnerId === ownerId)?.content || "";
       } else if (gameState.mode === "corpse") {
         prompt = corpsePartLabel(round, gameState.totalRounds);
@@ -3248,7 +3295,7 @@ function revealBack() {
   const order = gameState.order || [];
   const bookIdx = Math.min(gameState.revealBookIdx || 0, order.length - 1);
   const step = gameState.revealStepIdx || 1;
-  if (step > 1) revealSet({ revealStepIdx: step - 1 });
+  if (step > 1 && gameState.mode !== "corpse") revealSet({ revealStepIdx: step - 1 });
   else if (bookIdx > 0) revealSet({ revealBookIdx: bookIdx - 1, revealStepIdx: Math.max(1, getChainFor(order[bookIdx - 1]).length) });
 }
 
@@ -3292,6 +3339,10 @@ function scheduleAdvance(ms) {
 function maybeScheduleAuto() {
   if (activeAutoRevealTimer) { clearTimeout(activeAutoRevealTimer); activeAutoRevealTimer = null; }
   if (!revealCtx || gameState.status !== "reveal") return;
+  if (gameState.mode === "corpse" && revealCtx.visibleCount < revealCtx.chain.length) {
+    if (!revealAnimating && isHost()) activeAutoRevealTimer = setTimeout(revealForward, 100);
+    return;
+  }
   if (gameState.autoReveal !== true) { stopSpeech(); return; }
   if (revealAnimating) return;
   const idx = revealCtx.visibleCount - 1;
@@ -3321,7 +3372,7 @@ function renderRevealBar() {
   if (slot.dataset.key === barKey) return;
   slot.dataset.key = barKey;
   const nextLabel = visibleCount < chain.length ? "Next" : (bookIdx + 1 < order.length ? "Next album" : "See results");
-  const backDisabled = bookIdx === 0 && visibleCount <= 1;
+  const backDisabled = bookIdx === 0 && (visibleCount <= 1 || gameState.mode === "corpse");
   const voiceBtn = speechOK
     ? `<button type="button" id="voice-btn" class="${voiceEnabled ? "butter" : "secondary"}" title="In Auto mode, read the prompts and guesses out loud">Voice: ${voiceEnabled ? "On" : "Off"}</button>`
     : "";
@@ -3415,6 +3466,7 @@ function renderRevealStage() {
         </div>
       </div>
       <div class="album-feed${gameState.mode === "corpse" ? " corpse-feed" : ""}" id="album-feed">${stepsHtml}</div>
+      ${gameState.mode === "corpse" ? `<p class="muted">${chain.slice(0, visibleCount).map((it) => `${esc(corpsePartLabel(it._r, gameState.totalRounds))}: ${esc(playersMap[it.authorId]?.name || "Player")}`).join(", ")}</p>` : ""}
       <div id="reveal-bar-slot"></div>
     </div>`;
 
@@ -3581,6 +3633,11 @@ setInterval(() => {
     timerEl.textContent = "--"; timerEl.classList.remove("low"); barFill.style.width = "0%";
     return;
   }
+  if (!gameState.endTime) {
+    timerEl.textContent = "∞"; timerEl.classList.remove("low"); barFill.style.width = "0%";
+    checkAutoAdvanceRound();
+    return;
+  }
   const leftMs = Math.max(0, gameState.endTime - now());
   const left = Math.ceil(leftMs / 1000);
   timerEl.textContent = left + "s";
@@ -3598,10 +3655,11 @@ setInterval(() => {
           const inp = document.getElementById("wl-clue-input");
           const c = (inp && inp.value.trim()) || "Right in the middle";
           const m = (SPEEDS[gameState.speed] || SPEEDS.normal).mult;
-          update(gameRef, { wlClue: c, wlPhase: "guess", endTime: now() + Math.round(60000 * m) });
+          update(gameRef, { wlClue: c, wlPhase: "guess", endTime: deadline(Math.round(60000 * m)) });
         }
       } else if (gameState.wlPhase === "guess") {
         if (inGame() && myId !== psychic && !hasSubmittedThisRound) {
+          reopen = { key: `${gameState.gameId}_${gameState.round}` };
           submitRoundEntry("guess", String(wlLocalGuess), null, true);
         }
         if (now() > gameState.endTime + (isHost() ? 2500 : 6000)) {
@@ -3613,10 +3671,12 @@ setInterval(() => {
   }
   if (left === 0 && now() > gameState.endTime + (isHost() ? 4000 : 9000)) requestAdvance();
   if (left === 0 && !hasSubmittedThisRound && inGame()) {
+    reopen = { key: `${gameState.gameId}_${gameState.round}`, text: document.getElementById("round-text-input")?.value || "" };
     const isDrawRound = roundTypeFor(gameState.round) === "draw";
     if (isDrawRound && activeCanvasRef && document.getElementById("board")) {
       if (activeFinalize) activeFinalize();
       const ops = activeReplayRecorder ? activeReplayRecorder() : null;
+      try { localStorage.setItem(`ratdraws_draft_${reopen.key}`, JSON.stringify(ops || [])); } catch (e) {}
       submitRoundEntry("draw", exportBoardJpeg(activeCanvasRef), ops, true);
     } else {
       const inp = document.getElementById("round-text-input");
