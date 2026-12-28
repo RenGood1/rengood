@@ -388,7 +388,7 @@ html,body{height:var(--app-h,100dvh)}
 .cn-card .cn-go{position:absolute;z-index:2;left:4px;right:4px;bottom:4px;padding:6px 0;background:#fbbf24;font-size:.75rem}
 .cn-row{display:flex;gap:8px;width:100%;justify-content:center}.cn-row input{flex:1;min-width:0}
 .cn-row select{font-size:16px;border-radius:12px;background:var(--surface-deep);color:var(--text);border:1px solid var(--border-strong);padding:0 8px}
-.cn-row button{white-space:nowrap;min-height:44px}
+.cn-row{flex-wrap:wrap}.cn-row button{white-space:nowrap;min-height:44px}
 .cn-bottom{position:sticky;bottom:0;z-index:4;background:var(--surface);padding:6px 0}.cn-bottom:empty{display:none}
 body.cn-live #timer-display{display:none}
 @media (max-width:760px) and (orientation:portrait){
@@ -512,7 +512,7 @@ body.cn-live #timer-display{display:none}
 
 <script type="module">
 /* ---------- Debug log ---------- */
-const APP_VERSION = "2026-12-28d";
+const APP_VERSION = "2026-12-28e";
 const PUBLIC_URL = "https://rengood.com/RatDraws/";
 const params = new URLSearchParams(window.location.search);
 const inDiscord = Boolean(
@@ -885,6 +885,7 @@ function presentPlayersByJoin(includeSpectators = false) {
     .sort((a, b) => (playersMap[a].joinedAt || 0) - (playersMap[b].joinedAt || 0));
 }
 function hostId() {
+  if (roomSettings.host && playersMap[roomSettings.host]) return roomSettings.host;
   if (gameState.status === "playing" || gameState.status === "reveal" || gameState.status === "results") {
     if (gameState.hostId && playersMap[gameState.hostId]) return gameState.hostId;
     const o = gameState.order || [];
@@ -1424,6 +1425,7 @@ function enterLobby() {
     setTimeout(() => { roomPill.textContent = orig; }, 1400);
   };
 
+  set(ref(db, `rooms/${activeRoomId}/settings/kicked/${myId}`), null).catch(() => {});
   attachMultiplayerRoom(activeRoomId);
   renderLobbyCard();
   updateHeaderControls();
@@ -1439,8 +1441,16 @@ function attachMultiplayerRoom(roomCode) {
   gameRef = ref(db, `rooms/${roomCode}/game`);
   unsubSettings = onValue(ref(db, `rooms/${roomCode}/settings`), (snap) => {
     roomSettings = { speed: "normal", mode: "classic", ...(snap.val() || {}) };
+    if (roomSettings.kicked?.[myId] && announceSelf) {
+      announceSelf = null;
+      set(ref(db, `rooms/${roomCode}/players/${myId}`), null).catch(() => {});
+      toast("The host removed you from the room.");
+      setTimeout(() => location.reload(), 2000);
+      return;
+    }
     if (gameState.status === "lobby") renderLobbyCard();
     renderPlayers();
+    updateHeaderControls();
     if (gameState.status === "playing" && gameState.mode === "codenames") renderCodenames();
   });
   const myPlayerRef = ref(db, `rooms/${roomCode}/players/${myId}`);
@@ -1519,6 +1529,44 @@ document.getElementById("name-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); enterLobby(); }
 });
 
+/* ---------- Host handoff ---------- */
+const HOST_IDLE_MS = 4 * 60000;
+let lastActive = Date.now(), lastBeat = 0;
+function beat() {
+  if (!announceSelf || !isHost()) return;
+  lastBeat = Date.now();
+  set(ref(db, `rooms/${activeRoomId}/settings/hostBeat`), { id: myId, t: now() }).catch(() => {});
+}
+["pointerdown", "keydown"].forEach((ev) => window.addEventListener(ev, () => {
+  lastActive = Date.now();
+  if (lastActive - lastBeat > 20000) beat();
+}, true));
+setInterval(() => {
+  if (!announceSelf || !playersMap[myId]) return;
+  const b = roomSettings.hostBeat;
+  if (isHost()) { if (b?.id !== myId) beat(); return; }
+  if (isSpectator || Date.now() - lastActive > 60000 || !b || b.id !== hostId() || now() - b.t < HOST_IDLE_MS) return;
+  runTransaction(ref(db, `rooms/${activeRoomId}/settings`), (cur) => {
+    if (!cur?.hostBeat || cur.hostBeat.id !== b.id || now() - cur.hostBeat.t < HOST_IDLE_MS) return;
+    return { ...cur, host: myId, hostBeat: { id: myId, t: now() } };
+  }).then((r) => { if (r.committed) toast("The host was away, so you're the host now."); }).catch(() => {});
+}, 10000);
+
+// Two taps instead of confirm(), which Discord blocks.
+let armed = "";
+function tapTwice(key, action) {
+  if (armed === key) { armed = ""; action(); }
+  else { armed = key; setTimeout(() => { if (armed === key) { armed = ""; renderPlayers(); } }, 3000); }
+  renderPlayers();
+}
+function playerButton(label, key, action) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "kick-btn";
+  b.textContent = armed === key ? "Tap again" : label;
+  b.onclick = (e) => { e.stopPropagation(); tapTwice(key, action); };
+  return b;
+}
+
 /* ---------- Players list ---------- */
 function renderPlayers() {
   const list = document.getElementById("player-list");
@@ -1550,17 +1598,16 @@ function renderPlayers() {
     right.style.cssText = "display:flex;align-items:center;gap:4px;flex-shrink:0;";
     right.appendChild(st);
     if (isHost() && id !== myId) {
-      const kb = document.createElement("button");
-      kb.type = "button";
-      kb.className = "kick-btn";
-      kb.title = `Remove ${p.name || "player"}`;
-      kb.textContent = "×";
-      kb.onclick = (e) => {
-        e.stopPropagation();
-        if (!confirm(`Remove ${p.name || "this player"} from the room?`)) return;
-        set(ref(db, `rooms/${activeRoomId}/players/${id}`), null).catch(() => {});
-      };
-      right.appendChild(kb);
+      const base = `rooms/${activeRoomId}/settings`;
+      right.appendChild(playerButton("Make host", "host_" + id, () => {
+        update(ref(db, base), { host: id, hostBeat: { id, t: now() } }).catch((e) => toast("Couldn't pass host: " + e.message));
+      }));
+      right.appendChild(playerButton("Kick", "kick_" + id, async () => {
+        try {
+          await set(ref(db, `${base}/kicked/${id}`), true);
+          await set(ref(db, `rooms/${activeRoomId}/players/${id}`), null);
+        } catch (e) { toast("Couldn't kick: " + e.message); }
+      }));
     }
     div.appendChild(left); div.appendChild(right);
     list.appendChild(div);
@@ -2216,7 +2263,7 @@ async function cnStart() {
   const cards = shuffle(CN_CARDS.filter((n) => !last.has(n))).slice(0, 20).map((f, i) => ({ f, r: roles[i] }));
   try {
     await set(gameRef, { status: "playing", mode: "codenames", gameId: "g_" + Date.now(), hostId: myId, order, round: 0, totalRounds: 1, endTime: 0,
-      cn: { cards, turn: first, n: 0, clue: "", num: "", left: 0, made: 0, winner: "" } });
+      cn: { cards, secs: roomSettings.cnTimer || 0, ends: deadline((roomSettings.cnTimer || 0) * 1000), turn: first, n: 0, clue: "", num: "", left: 0, made: 0, winner: "" } });
     await set(ref(db, `rooms/${activeRoomId}/settings/lastCards`), cards.map((x) => x.f));
   } catch (e) { toast("Couldn't start: " + e.message); }
 }
@@ -2228,17 +2275,31 @@ function cnMove(change) {
     return change(g.cn) === false ? undefined : g;
   }).catch((e) => toast("Move failed: " + e.message));
 }
-function cnEndTurn(c) { c.turn = c.turn === "red" ? "blue" : "red"; c.clue = ""; c.num = ""; c.left = 0; c.made = 0; c.n++; }
+const cnEnds = (c) => (c.secs ? now() + c.secs * 1000 : 0);
+function cnEndTurn(c) { c.ends = cnEnds(c); c.turn = c.turn === "red" ? "blue" : "red"; c.clue = ""; c.num = ""; c.left = 0; c.made = 0; c.n++; }
 function cnReveal(c, i) {
   c.rev = c.rev || {};
   if (!c.clue || c.rev[i]) return false;
   c.rev[i] = true; c.made++;
+  c.log = [...Object.values(c.log || {}), { t: c.turn, by: myName, i, role: c.cards[i].r }];
   const role = c.cards[i].r, other = c.turn === "red" ? "blue" : "red";
   if (role === "assassin") { c.winner = other; return; }
   const done = ["red", "blue"].find((t) => c.cards.every((x, j) => x.r !== t || c.rev[j]));
   if (done) { c.winner = done; return; }
   if (role !== c.turn || (c.left > 0 && --c.left === 0)) cnEndTurn(c);
 }
+const cnLeft = (c) => (c.ends && !c.winner ? `${Math.max(0, Math.ceil((c.ends - now()) / 1000))}s` : "");
+let cnExpireTry = 0;
+setInterval(() => {
+  const c = gameState.cn;
+  if (gameState.status !== "playing" || gameState.mode !== "codenames" || !c) return;
+  const el = document.getElementById("cn-time");
+  if (el) el.textContent = cnLeft(c);
+  // The host ends an expired turn; anyone else steps in 3s later.
+  if (!c.ends || c.winner || now() < c.ends + (isHost() ? 0 : 3000) || Date.now() - cnExpireTry < 2000) return;
+  cnExpireTry = Date.now();
+  cnMove((g) => { if (!g.ends || now() < g.ends) return false; cnEndTurn(g); });
+}, 500);
 let cnKey = "", cnAlertKey = "";
 function renderCodenames() {
   const c = gameState.cn;
@@ -2269,15 +2330,15 @@ function renderCodenames() {
     : `${esc(c.clue)} ${esc(c.num)}`;
   const role = seat ? `You are the ${name(seat.team)} ${seat.spy ? "spymaster" : "operative"}` : "You're watching";
   const guesses = c.clue && c.left > 0 ? `, ${c.left} guess${c.left === 1 ? "" : "es"} left` : "";
-  const log = Object.values(c.log || {}).slice(-6).map((l) => `<span class="${l.t === "blue" ? "blue" : "red"}">${esc(l.w)} ${esc(l.n)}</span>`).join("");
+  const log = Object.values(c.log || {}).slice(-8).map((l) => `<span class="${l.t === "blue" ? "blue" : "red"}">${l.role ? `${esc(l.by)} <img src="${cnSrc(c.cards[l.i].f)}" alt="card ${l.i + 1}" style="width:20px;height:20px;object-fit:cover;vertical-align:middle"> ${esc(l.role)}` : `${esc(l.w)} ${esc(l.n)}`}</span>`).join("");
   let actions = "";
   if (canClue) actions = `<div class="cn-row"><input id="cn-clue" class="prompt-input" maxlength="30" placeholder="One word" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send"><select id="cn-num" aria-label="Number">${[1,2,3,4,5,6,7,8,0,"∞"].map((v) => `<option>${v}</option>`).join("")}</select><button id="cn-send" class="mint">Give clue</button></div>`;
   else if (canGuess) actions = `<div class="cn-row"><span class="muted">${c.cards.some((x, i) => isMine(i)) ? "Tap Reveal to confirm a card" : "Tap cards to highlight them"}</span><button id="cn-pass" class="secondary" ${c.made ? "" : "disabled"}>End turn</button></div>`;
-  else if (c.winner) actions = isHost() ? `<div class="cn-row"><button id="cn-new" class="mint">Play again</button><button id="cn-again" class="secondary">Back to lobby</button></div>` : `<span class="muted">Waiting for the host</span>`;
+  else if (c.winner) actions = isHost() ? `<div class="cn-row"><button id="cn-new" class="mint">Play again</button><button id="cn-swap" class="secondary">Swap spymasters</button><button id="cn-mix" class="secondary">Shuffle teams</button><button id="cn-again" class="secondary">Back to lobby</button></div>` : `<span class="muted">Waiting for the host</span>`;
   const top = stage.scrollTop;
   stage.innerHTML = `<div class="cn-wrap">
     <div class="cn-top">
-      <div class="cn-score"><b>Red ${left("red")}</b><span>${c.winner ? "Game over" : `${name(c.turn)}'s turn`}</span><b class="blue">Blue ${left("blue")}</b></div>
+      <div class="cn-score"><b>Red ${left("red")}</b><span>${c.winner ? "Game over" : `${name(c.turn)}'s turn`} <b id="cn-time" style="background:none">${cnLeft(c)}</b></span><b class="blue">Blue ${left("blue")}</b></div>
       <h3 class="cn-clue" aria-live="polite">${msg}</h3>
       <p class="muted">${role}${guesses}</p>
       ${log ? `<div class="cn-log">${log}</div>` : ""}
@@ -2302,7 +2363,7 @@ function renderCodenames() {
     const word = inp.value.trim(), num = document.getElementById("cn-num").value;
     if (!word || /\s/.test(word)) { toast("The clue must be one word."); return; }
     cnMove((g) => {
-      g.clue = word.toUpperCase(); g.num = num; g.left = num === "0" || num === "∞" ? -1 : Number(num) + 1;
+      g.ends = cnEnds(g); g.clue = word.toUpperCase(); g.num = num; g.left = num === "0" || num === "∞" ? -1 : Number(num) + 1;
       g.log = [...Object.values(g.log || {}), { t: g.turn, w: g.clue, n: num }];
     });
   };
@@ -2315,6 +2376,16 @@ function renderCodenames() {
   on("cn-send", send);
   on("cn-pass", () => cnMove(cnEndTurn));
   on("cn-new", () => cnStart());
+  on("cn-mix", async () => { await cnRandomTeams(); cnStart(); });
+  on("cn-swap", async () => {
+    const spies = {};
+    for (const t of ["red", "blue"]) {
+      const ids = presentPlayersByJoin().filter((id) => cnSeat(id)?.team === t);
+      spies[t] = ids[(ids.findIndex((id) => cnSeat(id).spy) + 1) % ids.length] || null;
+    }
+    try { await update(ref(db, `rooms/${activeRoomId}/settings`), { spies }); cnStart(); }
+    catch (e) { toast("Couldn't swap: " + e.message); }
+  });
   on("cn-again", () => update(gameRef, { status: "lobby", round: 0, cn: null }));
   cnBindSeats(stage);
 }
@@ -2395,7 +2466,7 @@ function renderLobbyCard(force) {
   const watchers = Object.keys(playersMap).length - players.length;
   const speed = roomSettings.speed || "normal";
   const mode = roomSettings.mode || "classic";
-  const key = [activeRoomId, hostId(), host, players.length, watchers, speed, mode, isSpectator, JSON.stringify([roomSettings.teams, roomSettings.spies, players.map((id) => playersMap[id].name)])].join("|");
+  const key = [activeRoomId, roomSettings.cnTimer, hostId(), host, players.length, watchers, speed, mode, isSpectator, JSON.stringify([roomSettings.teams, roomSettings.spies, players.map((id) => playersMap[id].name)])].join("|");
   if (!force && key === lobbyKey && document.getElementById("lobby-link-input")) return;
   lobbyKey = key;
   const hostName = playersMap[hostId()]?.name || "the host";
@@ -2419,6 +2490,7 @@ function renderLobbyCard(force) {
         </div>
       </div>
       <p class="muted" style="font-size:.78rem;margin-top:-8px;">${esc((MODES[mode] || MODES.classic).desc)}</p>
+      ${mode === "codenames" ? `<div class="lobby-setting"><span>Turn timer</span><div class="chip-row">${[0, 60, 90].map((v) => `<button type="button" class="chip${v === (roomSettings.cnTimer || 0) ? " active" : ""}" data-cntimer="${v}" ${host ? "" : "disabled"}>${v ? v + "s" : "Off"}</button>`).join("")}</div></div>` : ""}
       ${mode === "codenames" ? (host ? `<button type="button" class="secondary" id="cn-shuffle-btn">Randomize teams</button>` : "") + cnSeatsHtml() : ""}
       <div class="lobby-setting" ${mode === "codenames" ? "hidden style=\"display:none\"" : ""}>
         <span>Timer</span>
@@ -2440,6 +2512,9 @@ function renderLobbyCard(force) {
   cnBindSeats(stage);
   const shuffleBtn = document.getElementById("cn-shuffle-btn");
   if (shuffleBtn) shuffleBtn.onclick = cnRandomTeams;
+  stage.querySelectorAll("[data-cntimer]").forEach((b) => {
+    b.onclick = () => { if (isHost()) set(ref(db, `rooms/${activeRoomId}/settings/cnTimer`), Number(b.dataset.cntimer)).catch(() => {}); };
+  });
   stage.querySelectorAll(".chip[data-speed]").forEach((c) => {
     c.onclick = () => {
       if (!isHost() || !firebaseOk) return;
